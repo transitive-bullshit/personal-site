@@ -83,18 +83,16 @@ export function ProjectHeroVideo({
           }
           aria-busy={pending}
           aria-disabled={pending}
-          onClick={() => {
-            void (async () => {
-              if (pending) return
-              setPending(true)
+          onClick={async () => {
+            if (pending) return
+            setPending(true)
 
-              try {
-                await video.current?.play()
-              } catch {
-                setPending(false)
-                setError(true)
-              }
-            })()
+            try {
+              await video.current?.play()
+            } catch {
+              setPending(false)
+              setError(true)
+            }
           }}
         >
           {cover ? (

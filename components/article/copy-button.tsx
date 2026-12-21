@@ -13,18 +13,16 @@ export function CopyButton({ text }: { text: string }) {
       size='sm'
       variant='ghost'
       aria-label='Copy code'
-      onClick={() => {
-        void (async () => {
-          try {
-            await navigator.clipboard.writeText(text)
-            setStatus('Copied')
-          } catch {
-            setStatus('Select to copy')
-          }
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text)
+          setStatus('Copied')
+        } catch {
+          setStatus('Select to copy')
+        }
 
-          clearTimeout(timer.current)
-          timer.current = setTimeout(() => setStatus('Copy'), 2200)
-        })()
+        clearTimeout(timer.current)
+        timer.current = setTimeout(() => setStatus('Copy'), 2200)
       }}
     >
       <span aria-live='polite'>{status}</span>
