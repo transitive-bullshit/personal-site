@@ -12,12 +12,16 @@ export const silentProgress: TaskProgress = {
 export function taskBatch(progress: TaskProgress, total: number) {
   let completed = 0
   let active = 0
+
   const update = () =>
     progress.status(`${completed}/${total} complete · ${active} active`)
+
   update()
+
   return async <T>(title: string, work: (task: TaskProgress) => Promise<T>) => {
     active++
     update()
+
     try {
       return await progress.run(title, work)
     } finally {

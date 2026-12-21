@@ -5,11 +5,16 @@ import { isExternalSiteLink } from '@/lib/site'
 
 export function safeHref(href: string): string | undefined {
   if (/^(?:\/(?!\/)|#)/.test(href)) return href
+
   try {
     const url = new URL(href)
+
     if (['https:', 'http:', 'mailto:', 'tel:'].includes(url.protocol))
       return href
-  } catch {}
+  } catch {
+    // Ignore malformed destinations.
+  }
+
   return undefined
 }
 
@@ -23,21 +28,27 @@ export function RichText({ spans }: { spans: Span[] }) {
     if (span.underline) node = <u>{node}</u>
     if (span.strike) node = <s>{node}</s>
     const href = span.href && safeHref(span.href)
+
     if (href)
       node = href.startsWith('/') ? (
         <Link className='link' href={href}>
           {node}
         </Link>
-      ) : (
+      ) : isExternalSiteLink(href) ? (
         <a
           className='link'
           href={href}
-          target={isExternalSiteLink(href) ? '_blank' : undefined}
-          rel={isExternalSiteLink(href) ? 'noopener noreferrer' : undefined}
+          target='_blank'
+          rel='noopener noreferrer'
         >
           {node}
         </a>
+      ) : (
+        <a className='link' href={href}>
+          {node}
+        </a>
       )
+
     return (
       <span
         key={index}

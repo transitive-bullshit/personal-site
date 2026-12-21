@@ -7,10 +7,13 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams
   const url = params.get('url')
   const title = params.get('title') ?? undefined
+
   if (!url || url.length > 2048 || (title?.length ?? 0) > 300)
     return new Response('Invalid preview', { status: 400 })
+
   const preview = fallbackLinkPreview(url, { title })
   if (!preview) return new Response('Invalid preview', { status: 400 })
+
   // This renderer never fetches the URL or a cover. It draws only local text.
   return renderSocialImage({
     title:

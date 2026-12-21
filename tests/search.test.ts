@@ -16,8 +16,10 @@ import { plainSpan } from '../scripts/notion/normalize'
 import { publishSearchIndex } from '../scripts/search-index'
 
 const directories: string[] = []
+
 afterEach(async () => {
   vi.unstubAllGlobals()
+
   await Promise.all(
     directories
       .splice(0)
@@ -87,6 +89,7 @@ function snapshot(): Snapshot {
       }
     ]
   }
+
   return {
     schemaVersion: 1,
     importerVersion: 1,
@@ -110,15 +113,18 @@ function snapshot(): Snapshot {
 describe('static search index', () => {
   it('indexes metadata, nested headings and captions, excluding prose, code, tables and previews', () => {
     const index = buildSearchIndex(snapshot())
+
     expect(index.documents.map((document) => document.href)).toEqual([
       '/',
       '/canonical',
       '/projects',
       '/writing'
     ])
+
     const document = index.documents.find(
       (entry) => entry.href === '/canonical'
     )!
+
     expect(document.titleText).toBe('cafe navigation')
     expect(document.summaryText).toContain('typescript')
     expect(document.bodyTerms).toBe('cancellation interruption keyword')
@@ -128,17 +134,22 @@ describe('static search index', () => {
   it('excludes inactive and removed articles and does not expose redirect aliases', () => {
     const content = snapshot()
     content.routes[a]!.active = false
+
     expect(
       buildSearchIndex(content).documents.map((document) => document.href)
     ).toEqual(['/', '/projects', '/writing'])
+
     const removed = snapshot()
     delete removed.articles[a]
+
     expect(buildSearchIndex(removed).documents.map(({ href }) => href)).toEqual(
       ['/', '/projects', '/writing']
     )
+
     const identity = snapshot()
     identity.articles[a] = { ...identity.articles[a]!, id: b, slug: 'unsafe' }
     identity.routes[b] = { slug: 'unsafe', aliases: [], active: false }
+
     expect(
       buildSearchIndex(identity).documents.map(({ href }) => href)
     ).toEqual(['/', '/projects', '/writing'])
@@ -148,15 +159,19 @@ describe('static search index', () => {
     const directory = await mkdtemp(
       join(tmpdir(), 'personal-site-search-test-')
     )
+
     directories.push(directory)
     const path = join(directory, 'search-index.json')
     const content = snapshot()
     await publishSearchIndex(content, path)
     const before = await readFile(path, 'utf8')
     content.articles[a]!.blocks.push(paragraph('Entirely new prose'))
+
     content.bookmarks!['https://example.com']!.description =
       'Changed remote preview'
+
     expect(await publishSearchIndex(content, path)).toBe(false)
+
     content.articles[a]!.blocks.push({
       id: '77777777777777777777777777777777',
       type: 'heading',
@@ -165,8 +180,10 @@ describe('static search index', () => {
       color: 'default',
       children: []
     })
+
     expect(await publishSearchIndex(content, path)).toBe(true)
     const after = await readFile(path, 'utf8')
+
     expect(after).toBe(
       before.replace(
         'cancellation interruption keyword',
@@ -177,18 +194,23 @@ describe('static search index', () => {
 
   it('stores URL order independently of insertion order and publication dates', () => {
     const content = snapshot()
+
     content.articles[b] = {
       ...content.articles[a]!,
       id: b,
       slug: 'newer',
       published: '2026-09-02'
     }
+
     content.routes[b] = { slug: 'newer', aliases: [], active: true }
     const original = buildSearchIndex(content)
+
     content.articles = Object.fromEntries(
       Object.entries(content.articles).reverse()
     )
+
     expect(buildSearchIndex(content)).toEqual(original)
+
     expect(original.documents.map((entry) => entry.href)).toEqual([
       '/',
       '/canonical',
@@ -196,13 +218,17 @@ describe('static search index', () => {
       '/projects',
       '/writing'
     ])
+
     expect(searchDocuments(original.documents, '')[0]!.href).toBe('/newer')
     content.articles[a]!.published = '2026-09-03'
     const updated = buildSearchIndex(content)
+
     expect(updated.documents.map((entry) => entry.href)).toEqual(
       original.documents.map((entry) => entry.href)
     )
+
     expect(searchDocuments(updated.documents, '')[0]!.href).toBe('/canonical')
+
     expect(searchDocuments(updated.documents, 'cafe')[0]!.href).toBe(
       '/canonical'
     )
@@ -218,6 +244,7 @@ describe('static search index', () => {
     const directory = await mkdtemp(
       join(tmpdir(), 'personal-site-search-test-')
     )
+
     directories.push(directory)
     const path = join(directory, 'public', 'search-index.json')
     const content = snapshot()
@@ -227,16 +254,20 @@ describe('static search index', () => {
     expect(await publishSearchIndex(content, path)).toBe(false)
     delete content.articles[a]
     expect(await publishSearchIndex(content, path)).toBe(true)
+
     expect(
-      JSON.parse(await readFile(path, 'utf8')).documents.map(
-        (entry: SearchDocument) => entry.href
-      )
+      (
+        JSON.parse(await readFile(path, 'utf8')) as {
+          documents: SearchDocument[]
+        }
+      ).documents.map((entry: SearchDocument) => entry.href)
     ).toEqual(['/', '/projects', '/writing'])
   })
 
   it('indexes projects independently of colliding article slugs, including their body and metadata', () => {
     const content = snapshot()
     const { author: _author, ...base } = content.articles[a]!
+
     content.projects = {
       [b]: {
         ...base,
@@ -259,24 +290,31 @@ describe('static search index', () => {
         published: undefined
       }
     }
+
     content.projectRoutes = {
       [b]: { slug: base.slug, aliases: ['old-project'], active: true }
     }
+
     const index = buildSearchIndex(content)
+
     expect(index.documents.some((entry) => entry.href === '/canonical')).toBe(
       true
     )
+
     expect(
       searchDocuments(index.documents, 'visual webgl particle')[0]
     ).toMatchObject({ href: '/projects/canonical', kind: 'project' })
+
     expect(
       searchDocuments(index.documents, 'video project').map(
         (entry) => entry.href
       )
     ).toEqual(['/projects/canonical'])
+
     expect(searchDocuments(index.documents, 'article')[0]!.href).toBe(
       '/canonical'
     )
+
     expect(
       searchDocuments(index.documents, '').map((entry) => entry.href)
     ).toEqual([
@@ -286,10 +324,13 @@ describe('static search index', () => {
       '/projects',
       '/writing'
     ])
+
     expect(
       index.documents.some((entry) => entry.href.includes('old-project'))
     ).toBe(false)
+
     content.projectRoutes[b]!.active = false
+
     expect(
       buildSearchIndex(content).documents.some(
         (entry) => entry.kind === 'project'
@@ -327,6 +368,7 @@ describe('keyword ranking', () => {
       document('/prefix', 'Search navigation'),
       document('/exact', 'Search')
     ]
+
     expect(
       searchDocuments(documents, 'search').map((result) => result.href)
     ).toEqual(['/exact', '/prefix', '/title', '/summary', '/body'])
@@ -334,9 +376,11 @@ describe('keyword ranking', () => {
 
   it('matches case, punctuation, diacritics, partial words, and terms spread across fields', () => {
     const documents = [document('/cafe', 'Café Navigation', 'TypeScript')]
+
     expect(searchDocuments(documents, '  CAFE! navig typescr ')).toEqual(
       documents
     )
+
     expect(normalizeSearchText('你好 — Café')).toBe('你好 cafe')
     expect(searchDocuments(documents, 'cafe impossible')).toEqual([])
   })
@@ -346,14 +390,18 @@ describe('keyword ranking', () => {
       { ...document('/one', 'Search one'), published: '2025-01-01' },
       { ...document('/two', 'Search two'), published: '2026-01-01' }
     ]
+
     const original = structuredClone(documents)
+
     expect(
       searchDocuments(documents, 'search').map(({ href }) => href)
     ).toEqual(['/two', '/one'])
+
     expect(searchDocuments(documents, ' ').map(({ href }) => href)).toEqual([
       '/two',
       '/one'
     ])
+
     expect(searchDocuments(documents, 'two')[0]!.href).toBe('/two')
     expect(documents).toEqual(original)
   })
@@ -364,9 +412,11 @@ describe('on-demand index loading', () => {
 
   it('does not fetch at import and shares the first request across openings', async () => {
     vi.resetModules()
+
     const fetchIndex = vi
       .fn<typeof fetch>()
       .mockResolvedValue(Response.json(index))
+
     vi.stubGlobal('fetch', fetchIndex)
     const { loadSearchIndex } = await import('../lib/load-search-index')
     expect(fetchIndex).not.toHaveBeenCalled()
@@ -379,11 +429,13 @@ describe('on-demand index loading', () => {
 
   it('allows retry after fetch and schema-version failures', async () => {
     vi.resetModules()
+
     const fetchIndex = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(new Response('', { status: 503 }))
       .mockResolvedValueOnce(Response.json({ version: 2, documents: [] }))
       .mockResolvedValueOnce(Response.json(index))
+
     vi.stubGlobal('fetch', fetchIndex)
     const { loadSearchIndex } = await import('../lib/load-search-index')
     await expect(loadSearchIndex()).rejects.toThrow('Unable to load')

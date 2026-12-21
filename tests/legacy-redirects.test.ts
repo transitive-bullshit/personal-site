@@ -10,12 +10,16 @@ describe('legacy redirects', () => {
     const snapshot: Snapshot = JSON.parse(
       await readFile('content/snapshot.json', 'utf8')
     )
+
     for (const destination of new Set(Object.values(legacyRedirects))) {
       if (destination === '/') continue
+
       const [, collection, slug] =
         destination.match(/^\/(?:(projects)\/)?([^/]+)$/) ?? []
+
       const routes =
         collection === 'projects' ? snapshot.projectRoutes! : snapshot.routes
+
       expect({ destination, route: resolveRoute(slug!, routes) }).toMatchObject(
         { destination, route: { slug, redirect: false } }
       )
@@ -29,6 +33,7 @@ describe('legacy redirects', () => {
 
   it('registers every legacy mapping as a permanent redirect', async () => {
     const redirects = await config.redirects!()
+
     expect(redirects).toEqual([
       ...Object.entries(legacyRedirects).map(([slug, destination]) => ({
         source: '/' + slug,
@@ -37,6 +42,7 @@ describe('legacy redirects', () => {
       })),
       { source: '/tags/:tag*', destination: '/writing', permanent: true }
     ])
+
     for (const [source, destination] of [
       ['/about', '/'],
       ['/vite', '/javascript-dev-tools-in-2022'],

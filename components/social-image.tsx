@@ -23,7 +23,9 @@ export function SocialImage({
     data.description.length > 140
       ? data.description.slice(0, 137).replace(/\s+\S*$/, '') + '…'
       : data.description
+
   const date = new Date(data.published)
+
   const published = Number.isNaN(date.valueOf())
     ? ''
     : date.toLocaleDateString('en-US', {
@@ -31,6 +33,7 @@ export function SocialImage({
         year: 'numeric',
         timeZone: 'UTC'
       })
+
   return (
     <div
       style={{

@@ -1,10 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { activeHeading } from '../lib/content/active-heading'
-import {
-  parseBookmark,
-  syncBookmarks,
-  fetchBookmark
-} from '../scripts/bookmarks'
+import type { fetchBookmark } from '../scripts/bookmarks'
+import { parseBookmark, syncBookmarks } from '../scripts/bookmarks'
 import { isPublicAddress } from '../scripts/public-fetch'
 import type { Media } from '../lib/content/schema'
 
@@ -14,6 +11,7 @@ describe('active table of contents heading', () => {
     { id: 'second', top: 160 },
     { id: 'last', top: 340 }
   ]
+
   it('selects the final heading when short final sections reach the article bottom', () => {
     expect(
       activeHeading(headings, {
@@ -24,6 +22,7 @@ describe('active table of contents heading', () => {
       })
     ).toBe('last')
   })
+
   it('selects the final heading at document bottom even with rounding', () => {
     expect(
       activeHeading(headings, {
@@ -34,6 +33,7 @@ describe('active table of contents heading', () => {
       })
     ).toBe('last')
   })
+
   it('restores normal heading tracking when scrolling back up or resizing shorter', () => {
     expect(
       activeHeading(headings, {
@@ -43,6 +43,7 @@ describe('active table of contents heading', () => {
         scrollY: 2500
       })
     ).toBe('first')
+
     expect(
       activeHeading([], {
         articleBottom: 0,
@@ -60,6 +61,7 @@ describe('cached bookmark previews', () => {
       '<head><meta content="A &amp; B" property="og:title"><meta name="description" content="A description"><meta content="../share.png?x=1&amp;y=2" property="og:image"><meta name="twitter:image" content="//cdn.example.com/fallback.png"></head>',
       'https://example.com/posts/one'
     )
+
     expect(result).toEqual({
       title: 'A & B',
       description: 'A description',
@@ -69,6 +71,7 @@ describe('cached bookmark previews', () => {
       ]
     })
   })
+
   it('falls back to the document title and rejects non-web image URLs', () => {
     expect(
       parseBookmark(
@@ -77,16 +80,20 @@ describe('cached bookmark previews', () => {
       )
     ).toEqual({ title: 'Fallback', description: '', images: [] })
   })
+
   it('deduplicates discovery and caches remote images before publishing preview metadata', async () => {
     const image = { original: { mime: 'image/png' } } as Media
+
     const saveImage = vi
       .fn<(key: string, url: string) => Promise<Media>>()
       .mockResolvedValue(image)
+
     const fetchPreview = vi.fn<typeof fetchBookmark>().mockResolvedValue({
       title: 'Page',
       description: 'Details',
       images: ['https://example.com/share.png']
     })
+
     const result = await syncBookmarks({
       urls: ['https://example.com', 'https://example.com'],
       previous: {},
@@ -96,15 +103,19 @@ describe('cached bookmark previews', () => {
       saveImage,
       warn: () => {}
     })
+
     expect(fetchPreview).toHaveBeenCalledTimes(1)
     expect(saveImage).toHaveBeenCalledTimes(1)
+
     expect(result.bookmarks['https://example.com']).toEqual({
       title: 'Page',
       description: 'Details',
       image
     })
+
     fetchPreview.mockClear()
     saveImage.mockClear()
+
     const repeated = await syncBookmarks({
       urls: ['https://example.com'],
       previous: result.bookmarks,
@@ -114,10 +125,12 @@ describe('cached bookmark previews', () => {
       saveImage,
       warn: () => {}
     })
+
     expect(repeated.bookmarks).toEqual(result.bookmarks)
     expect(fetchPreview).not.toHaveBeenCalled()
     expect(saveImage).not.toHaveBeenCalled()
   })
+
   it('does no network work in dry-run and retains saved data on a failed force refresh', async () => {
     const previous = {
       'https://example.com': {
@@ -125,11 +138,14 @@ describe('cached bookmark previews', () => {
         description: 'Saved description'
       }
     }
+
     const fetchPreview = vi
       .fn<typeof fetchBookmark>()
       .mockRejectedValue(new Error('Timeout'))
+
     const saveImage = vi.fn<(key: string, url: string) => Promise<Media>>()
     const warn = vi.fn<(message: string) => void>()
+
     const options = {
       urls: ['https://example.com'],
       previous,
@@ -139,9 +155,11 @@ describe('cached bookmark previews', () => {
       saveImage,
       warn
     }
+
     expect((await syncBookmarks(options)).bookmarks).toEqual(previous)
     expect(fetchPreview).not.toHaveBeenCalled()
     expect(saveImage).not.toHaveBeenCalled()
+
     expect(
       (await syncBookmarks({ ...options, dryRun: false })).bookmarks
     ).toEqual({
@@ -150,20 +168,26 @@ describe('cached bookmark previews', () => {
         failure: { stage: 'metadata', reason: 'Timeout' }
       }
     })
+
     expect(fetchPreview).toHaveBeenCalledExactlyOnceWith('https://example.com')
+
     expect(warn).toHaveBeenCalledExactlyOnceWith(
       'Bookmark preview unavailable: https://example.com (Timeout)'
     )
+
     expect(saveImage).not.toHaveBeenCalled()
   })
+
   it('refreshes bookmark text without syncing images in fast mode', async () => {
     const image = { original: { mime: 'image/png' } } as Media
     const saveImage = vi.fn<(key: string, url: string) => Promise<Media>>()
+
     const fetchPreview = vi.fn<typeof fetchBookmark>().mockResolvedValue({
       title: 'Refreshed',
       description: 'New description',
       images: ['https://example.com/new.png']
     })
+
     const result = await syncBookmarks({
       urls: ['https://example.com'],
       previous: {
@@ -187,11 +211,13 @@ describe('cached bookmark previews', () => {
       needsImageSync: true,
       image
     })
+
     expect(fetchPreview).toHaveBeenCalledTimes(1)
     expect(saveImage).not.toHaveBeenCalled()
 
     fetchPreview.mockClear()
     saveImage.mockResolvedValue(image)
+
     const completed = await syncBookmarks({
       urls: ['https://example.com'],
       previous: result.bookmarks,
@@ -201,12 +227,15 @@ describe('cached bookmark previews', () => {
       saveImage,
       warn: () => {}
     })
+
     expect(fetchPreview).toHaveBeenCalledTimes(1)
     expect(saveImage).toHaveBeenCalledTimes(1)
+
     expect(
       completed.bookmarks['https://example.com']?.needsImageSync
     ).toBeUndefined()
   })
+
   it('excludes local network destinations including IPv4-mapped IPv6', () => {
     for (const ip of [
       '127.0.0.1',
@@ -218,6 +247,7 @@ describe('cached bookmark previews', () => {
       '::ffff:127.0.0.1'
     ])
       expect(isPublicAddress(ip)).toBe(false)
+
     expect(isPublicAddress('1.1.1.1')).toBe(true)
   })
 })

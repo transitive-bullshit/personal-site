@@ -12,6 +12,7 @@ export function ProjectTransition({
   children: ReactNode
 }) {
   if (!projectId) return children
+
   return (
     <ViewTransition
       name={`project-${projectId}-${part}`}

@@ -26,6 +26,7 @@ export async function generateMetadata({
   const article = content.articles[route.id]!
   const images = [articleSocialImage(article, content)]
   const description = article.description
+
   return {
     title: article.title,
     description,
@@ -62,6 +63,7 @@ export default async function Page({
   const route = resolveRoute(slug, content.routes)
   if (!route) notFound()
   if (route.redirect) permanentRedirect('/' + route.slug)
+
   return (
     <ArticlePage article={content.articles[route.id]!} snapshot={content} />
   )

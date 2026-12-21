@@ -17,6 +17,7 @@ export class MediaCache {
       const entries = z
         .record(z.string(), mediaSchema)
         .parse(JSON.parse(await readFile(path, 'utf8')))
+
       return new MediaCache(path, entries)
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err
@@ -26,12 +27,14 @@ export class MediaCache {
 
   async save(media: Media) {
     this.entries[media.source.key] = media
+
     this.pending = this.pending.then(async () => {
       await mkdir(dirname(this.path), { recursive: true })
       const temp = this.path + '.tmp'
       await writeFile(temp, canonicalJson(this.entries))
       await rename(temp, this.path)
     })
+
     await this.pending
   }
 }

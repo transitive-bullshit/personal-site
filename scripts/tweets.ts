@@ -11,6 +11,7 @@ export async function syncTweets(
   const tweets: Record<string, TweetSnapshot> = {}
   const sorted = [...ids].sort()
   const run = taskBatch(options.progress ?? silentProgress, sorted.length)
+
   for (const id of sorted) {
     await run('Tweet ' + id, async (task) => {
       if (!options.force && previous[id]?.status === 'available') {
@@ -18,15 +19,18 @@ export async function syncTweets(
         task.status('cached')
         return
       }
+
       if (options.dryRun) {
         tweets[id] = previous[id] ?? { status: 'unavailable' }
         task.status('dry run')
         return
       }
+
       try {
         const result = await fetchTweet(id, {
           signal: AbortSignal.timeout(20_000)
         })
+
         if (result.tombstone || result.notFound) {
           tweets[id] = { status: 'unavailable' }
           warn('Tweet ' + id + ' unavailable; showing original-post link')
@@ -38,6 +42,7 @@ export async function syncTweets(
         } else throw new Error('Empty tweet response')
       } catch {
         tweets[id] = previous[id] ?? { status: 'unavailable' }
+
         warn(
           'Tweet ' +
             id +
@@ -46,5 +51,6 @@ export async function syncTweets(
       }
     })
   }
+
   return tweets
 }

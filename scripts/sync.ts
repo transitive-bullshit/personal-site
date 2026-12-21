@@ -52,37 +52,50 @@ export async function main() {
       help: { type: 'boolean', default: false }
     }
   })
+
   if (values.help) {
     console.log(
       'pnpm content:sync [--only articles|projects] [--dry-run] [--force] [--fast] [--prune] [--accept-slug-changes]\n--fast skips image, video, audio, and file processing; --force re-reads every page. Recovered errors write the snapshot and exit 1.'
     )
+
     return
   }
+
   if (values.only && !['articles', 'projects'].includes(values.only))
     throw new Error('--only must be articles or projects')
+
   const progress = await createSyncProgress()
+
   try {
     const syncArticles = values.only !== 'projects'
     const syncProjects = values.only !== 'articles'
     let recoverableErrors = 0
     const warn = (message: string) => progress.warn(message)
+
     const reportRecoverableError = (message: string) => {
       recoverableErrors++
       warn(message)
     }
+
     await loadEnv()
+
     if (!process.env.NOTION_TOKEN)
       throw new Error('NOTION_TOKEN is required for content sync')
+
     const config = storageConfig()
     const previous = await readSnapshot()
+
     if (previous) {
       validateSnapshot(previous)
+
       for (const [key, value] of Object.entries(sourceContract)) {
         if (previous.source[key as keyof typeof sourceContract] !== value)
           throw new Error('Snapshot source contract changed: ' + key)
       }
     }
+
     const api = new NotionSourceClient(process.env.NOTION_TOKEN)
+
     async function discover(
       contract: typeof sourceContract | typeof projectSourceContract,
       savedSource: Snapshot['source'] | undefined,
@@ -95,12 +108,15 @@ export async function main() {
             throw new Error('Snapshot source contract changed: ' + key)
         }
       }
+
       const { propertyIds } = await api.verify(
         savedSource?.propertyIds,
         contract,
         properties
       )
+
       const pages = await api.rows(contract.dataSourceId)
+
       const sourcePages = pages.map((page) => ({
         id: page.id,
         title: plainText(propertyById(page, propertyIds.Name!).title),
@@ -109,20 +125,25 @@ export async function main() {
           .boolean()
           .parse(propertyById(page, propertyIds.Public!).checkbox)
       }))
+
       const { routes, warnings } = reconcileRoutes(sourcePages, savedRoutes, {
         prune: values.prune,
         acceptSlugChanges: values['accept-slug-changes']
       })
+
       warnings.forEach(warn)
+
       const publicIds = new Set(
         sourcePages.filter((page) => page.public).map((page) => page.id)
       )
+
       return {
         routes,
         pages: pages.filter((page) => publicIds.has(page.id)),
         source: { ...contract, apiVersion: API_VERSION, propertyIds }
       }
     }
+
     // Settle both tasks before propagating failures so progress cleanup cannot
     // run while the other discovery task is still active.
     const [articleDiscovery, projectDiscovery] = await Promise.allSettled([
@@ -142,6 +163,7 @@ export async function main() {
           )
         : undefined
     ])
+
     if (articleDiscovery.status === 'rejected') throw articleDiscovery.reason
     if (projectDiscovery.status === 'rejected') throw projectDiscovery.reason
     const articleInput = articleDiscovery.value
@@ -152,6 +174,7 @@ export async function main() {
     slugConflicts.forEach(warn)
     const options = { force: values.force, dryRun: values['dry-run'] }
     const storage = new MediaStorage(config)
+
     // Verify R2 access without writing.
     await progress.run('Check media storage', async () => {
       try {
@@ -164,7 +187,9 @@ export async function main() {
         )
       }
     })
+
     const cache = await MediaCache.open()
+
     const importer = new MediaImporter(
       storage,
       {
@@ -178,6 +203,7 @@ export async function main() {
       options,
       cache
     )
+
     const normalizer = new Normalizer(
       api,
       routes,
@@ -187,6 +213,7 @@ export async function main() {
         reuseMedia: (key) => importer.reuse(key)
       }
     )
+
     const projectNormalizer = new Normalizer(
       api,
       projectRoutes,
@@ -197,12 +224,14 @@ export async function main() {
         linkRoutes: routes
       }
     )
+
     const importOptions = {
       force: values.force,
       fast: values.fast,
       report: (message: string) => console.log(message),
       warn: reportRecoverableError
     }
+
     const articles = articleInput
       ? await progress.run('Import articles', (progress) =>
           importPages({
@@ -216,6 +245,7 @@ export async function main() {
           })
         )
       : (previous?.articles ?? {})
+
     const projects = projectInput
       ? await progress.run('Import projects', (progress) =>
           importPages({
@@ -235,13 +265,16 @@ export async function main() {
           })
         )
       : (previous?.projects ?? {})
+
     normalizer.warnings.forEach(warn)
     projectNormalizer.warnings.forEach(warn)
     const entries = [...Object.values(articles), ...Object.values(projects)]
+
     const selectedEntries = [
       ...(syncArticles ? Object.values(articles) : []),
       ...(syncProjects ? Object.values(projects) : [])
     ]
+
     await progress.run('Refresh image widths', (progress) =>
       syncImageWidths(
         selectedEntries.flatMap((entry) => entry.blocks),
@@ -255,17 +288,22 @@ export async function main() {
         }
       )
     )
+
     const selectedMedia = new Set(
       selectedEntries.flatMap((entry) => [...articleReferences(entry).media])
     )
+
     const selectedTweets = new Set(
       selectedEntries.flatMap((entry) => [...articleReferences(entry).tweets])
     )
+
     const bookmarkUrls = new Set<string>()
+
     for (const article of selectedEntries)
       walkBlocks(article.blocks, (block) => {
         if (block.type === 'bookmark') bookmarkUrls.add(block.url)
       })
+
     const bookmarkResult = await progress.run(
       'Sync bookmark previews',
       (progress) =>
@@ -284,24 +322,32 @@ export async function main() {
               undefined,
               publicFetch
             )
+
             const media = importer.media[key]!
+
             if (!media.original.mime.startsWith('image/'))
               throw new Error('Preview is not an image')
+
             return media
           }
         })
     )
+
     const media: Record<string, Media> = {}
     const tweetIds = new Set<string>()
+
     for (const article of entries) {
       const refs = articleReferences(article)
+
       for (const id of refs.media) {
         const item = importer.media[id] ?? previous?.media[id]
         if (!item) throw new Error('Media reference missing: ' + id)
         media[id] = item
       }
+
       for (const id of refs.tweets) tweetIds.add(id)
     }
+
     const tweets = await progress.run('Sync tweets', (progress) =>
       syncTweets(
         selectedTweets,
@@ -310,14 +356,17 @@ export async function main() {
         reportRecoverableError
       )
     )
+
     // Keep assets referenced by the unselected collection without refreshing them.
     for (const id of tweetIds)
       tweets[id] ??= previous?.tweets[id] ?? { status: 'unavailable' }
+
     for (const entry of entries)
       walkBlocks(entry.blocks, (block) => {
         if (block.type === 'bookmark' && previous?.bookmarks?.[block.url])
           bookmarkResult.bookmarks[block.url] ??= previous.bookmarks[block.url]!
       })
+
     const snapshot: Snapshot = snapshotSchema.parse({
       schemaVersion: 1,
       importerVersion: 1,
@@ -336,6 +385,7 @@ export async function main() {
       tweets,
       bookmarks: bookmarkResult.bookmarks
     })
+
     const addedPlaceholders = values.fast
       ? 0
       : await progress.run('Generate image placeholders', (progress) =>
@@ -360,21 +410,26 @@ export async function main() {
             }
           )
         )
+
     await progress.run('Validate snapshot', async () => {
       // Page imports only know their own collection's routes, and cached pages
       // may link to targets that were published or renamed in this run.
       unlinkUnpublishedPages(resolveContentLinks(snapshot), warn)
       validateSnapshot(snapshot)
     })
+
     const changed = options.dryRun
       ? false
       : await progress.run('Publish snapshot', () => publishSnapshot(snapshot))
+
     const searchIndexChanged = options.dryRun
       ? false
       : await progress.run('Publish search index', () =>
           publishSearchIndex(snapshot)
         )
+
     progress.finish()
+
     console.log(
       JSON.stringify(
         {
@@ -441,6 +496,7 @@ export async function main() {
         2
       )
     )
+
     if (recoverableErrors) process.exitCode = 1
   } finally {
     progress.finish()

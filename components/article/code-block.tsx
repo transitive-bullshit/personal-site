@@ -10,6 +10,7 @@ export async function CodeBlock({
 }) {
   const text = block.richText.map((span) => span.text).join('')
   const language = block.language.toLowerCase()
+
   const aliases = {
     'plain text': 'text',
     shell: 'bash',
@@ -17,16 +18,20 @@ export async function CodeBlock({
     'c#': 'csharp',
     'java/c/c++/c#': 'java'
   } satisfies Record<string, string>
+
   const requested = Object.hasOwn(aliases, language)
     ? aliases[language as keyof typeof aliases]
     : language
+
   const lang = Object.hasOwn(bundledLanguages, requested)
     ? (requested as keyof typeof bundledLanguages)
     : 'text'
+
   const html = await codeToHtml(text, {
     lang,
     themes: { light: 'github-light', dark: 'github-dark' }
   })
+
   return (
     <figure>
       <div className='code-frame' id={block.id}>

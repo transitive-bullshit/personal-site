@@ -7,6 +7,7 @@ export function articleJsonLd(article: Article, snapshot: Snapshot) {
   const image = article.cover
     ? snapshot.media[article.cover]?.original.url
     : undefined
+
   return {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
@@ -87,9 +88,11 @@ export function pageJsonLd(
 export function projectJsonLd(project: Project, snapshot: Snapshot) {
   const media = project.cover ? snapshot.media[project.cover] : undefined
   const image = media?.variants.at(-1) ?? media?.original
+
   const authors = project.authors.flatMap((author) =>
     author.name ? [{ '@type': 'Person', name: author.name }] : []
   )
+
   return {
     '@context': 'https://schema.org',
     '@type': 'CreativeWork',

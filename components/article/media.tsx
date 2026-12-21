@@ -20,6 +20,7 @@ export function MediaImage({
 }) {
   const display = media.variants.at(-1) ?? media.original
   const Component = reuseLoadedImage ? ProjectCoverImage : Image
+
   return (
     <Component
       key={display.url}
@@ -47,12 +48,14 @@ export function NotionIcon({
   snapshot: Snapshot
 }) {
   if (!icon) return null
+
   if (icon.type === 'emoji')
     return (
       <span className='notion-icon' aria-hidden='true'>
         {icon.value}
       </span>
     )
+
   return (
     <MediaImage
       media={snapshot.media[icon.media]!}

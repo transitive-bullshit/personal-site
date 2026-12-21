@@ -1,11 +1,12 @@
+import type * as BookmarksModule from '../scripts/bookmarks'
 import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fallbackLinkPreview } from '../lib/link-preview'
 
 vi.mock('../scripts/bookmarks', () => ({
-  fetchBookmarkPage:
-    vi.fn<typeof import('../scripts/bookmarks').fetchBookmarkPage>()
+  fetchBookmarkPage: vi.fn<typeof BookmarksModule.fetchBookmarkPage>()
 }))
+
 const dns = vi.hoisted(() => ({
   lookup:
     vi.fn<
@@ -15,8 +16,10 @@ const dns = vi.hoisted(() => ({
       ) => Promise<{ address: string; family: number }[]>
     >()
 }))
+
 vi.mock('node:dns/promises', () => dns)
 const lookup = dns.lookup
+
 import { fetchBookmarkPage } from '../scripts/bookmarks'
 import { GET } from '../app/api/link-preview/route'
 import { GET as image } from '../app/api/link-preview/fallback/route'
@@ -31,6 +34,7 @@ beforeEach(() => {
   vi.mocked(lookup).mockReset()
   vi.mocked(lookup).mockResolvedValue([{ address: '1.1.1.1', family: 4 }])
 })
+
 afterEach(() => vi.unstubAllGlobals())
 
 describe('external preview fallbacks', () => {
@@ -39,13 +43,16 @@ describe('external preview fallbacks', () => {
       fallbackLinkPreview('https://example.com/reports/security-review.pdf')
         ?.title
     ).toBe('security review')
+
     expect(
       fallbackLinkPreview('https://example.com/', { title: 'Published title' })
         ?.title
     ).toBe('Published title')
+
     expect(
       fallbackLinkPreview('https://example.com/%broken')?.image
     ).toBeTruthy()
+
     expect(fallbackLinkPreview('javascript:alert(1)')).toBeUndefined()
   })
 
@@ -56,6 +63,7 @@ describe('external preview fallbacks', () => {
       description: 'Published description',
       images: []
     })
+
     const data = await (await GET(request('https://example.com/paper'))).json()
     expect(data.title).toBe('Research title')
     expect(data.description).toBe('Published description')
@@ -73,6 +81,7 @@ describe('external preview fallbacks', () => {
     vi.mocked(lookup).mockResolvedValue([{ address: '127.0.0.1', family: 4 }])
     expect((await GET(request('https://private.example/'))).status).toBe(422)
     expect((await GET(request('file:///tmp/private'))).status).toBe(422)
+
     expect(
       (await GET(request('https://user:password@example.com/'))).status
     ).toBe(422)
@@ -81,18 +90,24 @@ describe('external preview fallbacks', () => {
   it('renders a 1200×630 WebP without fetching the destination', async () => {
     const fetcher = vi.fn<typeof fetch>()
     vi.stubGlobal('fetch', fetcher)
+
     const preview = fallbackLinkPreview('https://example.com/report.pdf', {
       title: 'Example report'
     })!
+
     const response = await image(
       new Request('https://example.com' + preview.image)
     )
+
     expect(response.headers.get('content-type')).toContain('image/webp')
+
     const dimensions = await sharp(
       Buffer.from(await response.arrayBuffer())
     ).metadata()
+
     expect([dimensions.width, dimensions.height]).toEqual([1200, 630])
     expect(fetcher).not.toHaveBeenCalled()
+
     expect(
       (
         await image(

@@ -13,6 +13,7 @@ export function Bookmark({
 }) {
   const preview = snapshot.bookmarks?.[block.url]
   const external = isExternalSiteLink(block.url)
+
   return (
     <figure id={block.id} className='bookmark'>
       <a

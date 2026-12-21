@@ -3,6 +3,7 @@ import { z } from 'zod'
 export const idSchema = z.string().regex(/^[a-f0-9]{32}$/)
 export const httpUrlSchema = z.url().refine((value) => {
   const url = new URL(value)
+
   return (
     ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password
   )
@@ -18,13 +19,16 @@ export const richTextSchema = z.object({
   color: z.string(),
   equation: z.boolean().optional()
 })
+
 export type RichText = z.infer<typeof richTextSchema>
+
 export const iconSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('emoji'), value: z.string() }),
   z.object({ type: z.literal('image'), media: z.string() })
 ])
 const text = { richText: z.array(richTextSchema), color: z.string() }
 const caption = { caption: z.array(richTextSchema) }
+
 const bodySchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('paragraph'), ...text }),
   z.object({
@@ -88,10 +92,12 @@ const bodySchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('column') }),
   z.object({ type: z.literal('synced_block') })
 ])
+
 export type Block = z.infer<typeof bodySchema> & {
   id: string
   children: Block[]
 }
+
 export const blockSchema: z.ZodType<Block> = z.intersection(
   bodySchema,
   z.object({ id: idSchema, children: z.array(z.lazy(() => blockSchema)) })
@@ -138,6 +144,7 @@ export const bookmarkScreenshotSchema = z.object({
   width: z.number().int().positive(),
   height: z.number().int().positive()
 })
+
 export type BookmarkScreenshot = z.infer<typeof bookmarkScreenshotSchema>
 
 export const bookmarkPreviewSchema = z.object({
@@ -153,11 +160,13 @@ export const bookmarkPreviewSchema = z.object({
     })
     .optional()
 })
+
 export type BookmarkPreview = z.infer<typeof bookmarkPreviewSchema>
 
 export type MediaSource = z.infer<typeof mediaSourceSchema>
 export type Media = z.infer<typeof mediaSchema>
 export type Asset = z.infer<typeof assetSchema>
+
 export const articleSchema = z.object({
   id: idSchema,
   title: z.string().min(1),
@@ -173,7 +182,9 @@ export const articleSchema = z.object({
   icon: iconSchema.optional(),
   blocks: z.array(blockSchema)
 })
+
 export type Article = z.infer<typeof articleSchema>
+
 export const projectSchema = articleSchema
   .omit({ author: true, published: true })
   .extend({
@@ -185,12 +196,15 @@ export const projectSchema = articleSchema
     source: httpUrlSchema.optional(),
     tweet: httpUrlSchema.optional()
   })
+
 export type Project = z.infer<typeof projectSchema>
+
 export const routeRecordSchema = z.object({
   slug: z.string().min(1),
   aliases: z.array(z.string()),
   active: z.boolean()
 })
+
 export type RouteRecord = z.infer<typeof routeRecordSchema>
 
 // Keep the complete provider payload for react-tweet; validate its rendering boundary.
@@ -249,5 +263,6 @@ export const snapshotSchema = z.object({
   bookmarks: z.record(httpUrlSchema, bookmarkPreviewSchema).optional(),
   tweets: z.record(z.string(), tweetSchema)
 })
+
 export type Snapshot = z.infer<typeof snapshotSchema>
 export type TweetSnapshot = z.infer<typeof tweetSchema>

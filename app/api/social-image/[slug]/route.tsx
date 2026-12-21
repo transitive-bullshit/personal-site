@@ -12,6 +12,7 @@ export async function GET(
   const { slug } = await params
   const route = resolveRoute(slug, content.routes)
   if (!route) return new Response('Article not found', { status: 404 })
+
   return renderSocialImage(
     socialImageData(content.articles[route.id]!, content)
   )

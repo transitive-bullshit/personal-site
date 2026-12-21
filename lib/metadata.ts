@@ -26,6 +26,7 @@ export function websiteMetadata(
   path: string
 ): Metadata {
   const images = defaultSocialImages()
+
   return {
     title,
     description,

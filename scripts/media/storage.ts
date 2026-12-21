@@ -13,6 +13,7 @@ import type { Asset } from '../../lib/content/schema'
 
 export const hashBytes = (bytes: Uint8Array) =>
   createHash('sha256').update(bytes).digest('hex')
+
 export type StorageTransport = {
   send(
     command: HeadObjectCommand | PutObjectCommand | MultipartCommand
@@ -22,13 +23,16 @@ export type StorageTransport = {
 export function errorStatus(error: unknown): number | undefined {
   if (!error || typeof error !== 'object' || !('$metadata' in error))
     return undefined
+
   const metadata = error.$metadata
+
   if (
     !metadata ||
     typeof metadata !== 'object' ||
     !('httpStatusCode' in metadata)
   )
     return undefined
+
   return typeof metadata.httpStatusCode === 'number'
     ? metadata.httpStatusCode
     : undefined
@@ -40,8 +44,10 @@ export function storageConfig(env = process.env) {
     if (!value) throw new Error(name + ' is required for content sync')
     return value
   }
+
   const endpoint = new URL(required('S3_API_ENDPOINT'))
   const publicOrigin = new URL(required('S3_PUBLIC_URL'))
+
   for (const url of [endpoint, publicOrigin]) {
     if (
       url.protocol !== 'https:' ||
@@ -54,8 +60,10 @@ export function storageConfig(env = process.env) {
         'Storage URLs must use HTTPS without credentials, query strings, or fragments'
       )
   }
+
   if (publicOrigin.hostname.endsWith('.r2.cloudflarestorage.com'))
     throw new Error('S3_PUBLIC_URL must be the public media origin')
+
   return {
     bucket: required('S3_BUCKET_NAME'),
     publicOrigin: publicOrigin.href.replace(/\/+$/, ''),
@@ -94,12 +102,14 @@ export class MediaStorage {
           throwOnRequestTimeout: true
         }
       })
+
     this.multipart = new MultipartUploader(
       this.transport,
       config.client.endpoint,
       config.bucket,
       uploadCacheDirectory
     )
+
     this.bucket = config.bucket
     this.publicOrigin = config.publicOrigin
   }
@@ -109,6 +119,7 @@ export class MediaStorage {
       await this.transport.send(
         new HeadObjectCommand({ Bucket: this.bucket, Key: key })
       )
+
       return true
     } catch (err) {
       if (errorStatus(err) === 404) return false
@@ -124,6 +135,7 @@ export class MediaStorage {
   ): Promise<Asset> {
     const hash = hashBytes(bytes)
     const key = 'personal-site/media/' + hash + '.' + extension
+
     const asset = {
       hash,
       key,
@@ -132,13 +144,16 @@ export class MediaStorage {
       bytes: bytes.byteLength,
       ...dimensions
     }
+
     if (this.known.has(key) || (await this.exists(key))) {
       if (bytes.byteLength > MULTIPART_THRESHOLD)
         await this.multipart.forget(key)
+
       this.stats.reused++
       this.known.add(key)
       return asset
     }
+
     try {
       if (bytes.byteLength > MULTIPART_THRESHOLD) {
         await this.multipart.upload(key, bytes, mime)
@@ -153,12 +168,14 @@ export class MediaStorage {
             IfNoneMatch: '*'
           })
         )
+
       this.stats.uploaded++
       this.stats.uploadedBytes += bytes.byteLength
     } catch (err) {
       if (errorStatus(err) !== 412) throw err
       this.stats.reused++
     }
+
     this.known.add(key)
     return asset
   }

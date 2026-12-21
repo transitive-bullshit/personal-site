@@ -1,3 +1,4 @@
+import type * as BookmarksModule from '../scripts/bookmarks'
 import { readFileSync } from 'node:fs'
 import sharp from 'sharp'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,8 +8,7 @@ import {
 } from '../lib/saved-link-previews'
 
 vi.mock('../scripts/bookmarks', () => ({
-  fetchBookmarkPage:
-    vi.fn<typeof import('../scripts/bookmarks').fetchBookmarkPage>()
+  fetchBookmarkPage: vi.fn<typeof BookmarksModule.fetchBookmarkPage>()
 }))
 import { fetchBookmarkPage } from '../scripts/bookmarks'
 import { GET } from '../app/api/link-preview/route'
@@ -25,26 +25,32 @@ describe('saved external link previews', () => {
     async (preview) => {
       fetchPage.mockRejectedValue(new Error('HTTP 403'))
       const url = preview.url
+
       const response = await GET(
         new Request(
           'https://example.com/api/link-preview?url=' + encodeURIComponent(url)
         )
       )
+
       expect(response.status).toBe(200)
       const data = await response.json()
       expect(data.url).toBe(url)
       expect(data.title).toBe(preview.title)
       expect(data.description).toBeTruthy()
       expect(data.image).toMatch(/^\/link-previews\/[^/]+\.webp$/)
+
       const bytes = readFileSync(
         new URL('../public' + data.image, import.meta.url)
       )
+
       const dimensions = await sharp(bytes).metadata()
+
       expect([dimensions.width, dimensions.height, dimensions.format]).toEqual([
         1200,
         630,
         'webp'
       ])
+
       expect(fetchPage).not.toHaveBeenCalled()
     }
   )
@@ -53,6 +59,7 @@ describe('saved external link previews', () => {
     expect(
       getSavedLinkPreview('https://openai.com/daybreak#details')?.title
     ).toContain('Daybreak')
+
     for (const url of [
       'https://openai.com/daybreak/other',
       'https://openai.com/daybreak?other=page',
@@ -67,8 +74,10 @@ describe('saved external link previews', () => {
     const video = getSavedLinkPreview(
       'https://www.youtube.com/watch?v=cJsHel27Z6M&t=489s'
     )
+
     expect(video?.title).toBe('Building Cyber Defense for the Agentic Era')
     expect(video?.image).toMatch(/^\/link-previews\/mandia-video-/)
+
     expect(
       getSavedLinkPreview(
         'https://www.youtube.com/watch?v=another-video&t=489s'
@@ -83,11 +92,13 @@ describe('saved external link previews', () => {
       description: 'Live description',
       images: []
     })
+
     const response = await GET(
       new Request(
         'https://example.com/api/link-preview?url=https%3A%2F%2Fexample.com%2F'
       )
     )
+
     expect(response.status).toBe(200)
     expect((await response.json()).title).toBe('Live preview')
     expect(fetchPage).toHaveBeenCalledExactlyOnceWith('https://example.com/')

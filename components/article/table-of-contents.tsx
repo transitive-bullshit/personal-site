@@ -21,6 +21,7 @@ export function TableOfContents({
     const elements = headings
       .map((heading) => document.getElementById(heading.id))
       .filter((item): item is HTMLElement => Boolean(item))
+
     let frame = 0
     let motionFrame = 0
     let lastTime = 0
@@ -32,6 +33,7 @@ export function TableOfContents({
       if (indicatorRef.current && position)
         indicatorRef.current.style.clipPath = `inset(${position.top}px 0 ${position.bottom}px 0)`
     }
+
     const animate = (now: number) => {
       const elapsed = Math.min(now - lastTime, 64)
       lastTime = now
@@ -40,16 +42,20 @@ export function TableOfContents({
       const amount = 1 - Math.exp(-elapsed / 125)
       position.top += (target.top - position.top) * amount
       position.bottom += (target.bottom - position.bottom) * amount
+
       const settled =
         Math.max(
           Math.abs(target.top - position.top),
           Math.abs(target.bottom - position.bottom)
         ) < 0.1
+
       if (settled || reducedMotion.matches) position = { ...target }
       paint()
+
       motionFrame =
         settled || reducedMotion.matches ? 0 : requestAnimationFrame(animate)
     }
+
     const moveIndicator = (id: string | undefined) => {
       const list = listRef.current
       const link = id ? linkRefs.current.get(id) : undefined
@@ -57,10 +63,12 @@ export function TableOfContents({
       const listRect = list.getBoundingClientRect()
       const linkRect = link.getBoundingClientRect()
       const top = linkRect.top - listRect.top
+
       target = {
         top,
         bottom: Math.max(0, list.scrollHeight - top - linkRect.height)
       }
+
       if (!position || reducedMotion.matches) {
         position = { ...target }
         paint()
@@ -74,6 +82,7 @@ export function TableOfContents({
       const article = elements[0]
         ?.closest('article')
         ?.querySelector('.article-body')
+
       const next = activeHeading(
         elements.map((element) => ({
           id: element.id,
@@ -87,19 +96,24 @@ export function TableOfContents({
           scrollY: window.scrollY
         }
       )
+
       moveIndicator(next)
+
       if (next !== activeRef.current) {
         activeRef.current = next
         setActive(next)
       }
     }
+
     const schedule = () => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(update)
     }
+
     const observer = new IntersectionObserver(schedule, {
       rootMargin: '-80px 0px -65% 0px'
     })
+
     elements.forEach((element) => observer.observe(element))
     window.addEventListener('scroll', schedule, { passive: true })
     window.addEventListener('resize', schedule)
@@ -107,6 +121,7 @@ export function TableOfContents({
     const article = elements[0]?.closest('article')
     if (article) resizeObserver.observe(article)
     update()
+
     return () => {
       observer.disconnect()
       resizeObserver.disconnect()
@@ -116,7 +131,9 @@ export function TableOfContents({
       cancelAnimationFrame(motionFrame)
     }
   }, [headings])
+
   if (!headings.length) return null
+
   return (
     <nav className='toc' aria-label='On this page'>
       {title ? <div className='toc-title'>On this page</div> : null}

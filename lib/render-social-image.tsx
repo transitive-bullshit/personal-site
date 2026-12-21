@@ -11,24 +11,30 @@ async function balancedTitleWidth(title: string) {
     const { node, css } = await fromJsx(
       <div style={{ ...socialTitleStyle(title), width }}>{title}</div>
     )
+
     return renderer.measure(node, { css })
   }
+
   // Takumi 2.13 balances lines without recentering the wider text box. Find
   // the narrowest box that preserves the line count, then center that box.
   let low = 1
   let high = 848
   const { height } = await measure(high)
+
   while (high - low > 1) {
     const width = Math.floor((low + high) / 2)
+
     if ((await measure(width)).height <= height) high = width
     else low = width
   }
+
   return high
 }
 
 export function allowedSocialImageUrl(value: string) {
   try {
     const url = new URL(value)
+
     return (
       url.origin === 'https://assets.cultural-alignment.com' &&
       /^\/personal-site\/media\/[a-f0-9]{64}\.[a-z0-9]+$/.test(url.pathname) &&
@@ -43,6 +49,7 @@ export function allowedSocialImageUrl(value: string) {
 
 export async function renderSocialImage(data: SocialImageData) {
   const titleWidth = await balancedTitleWidth(data.title)
+
   const render = (cover: string | undefined) =>
     new ImageResponse(
       <SocialImage data={{ ...data, cover }} titleWidth={titleWidth} />,
@@ -67,7 +74,9 @@ export async function renderSocialImage(data: SocialImageData) {
         onError: () => {}
       }
     )
+
   const response = render(data.cover)
+
   try {
     // Wait before returning headers so a failed background can become a usable card.
     await response.ready

@@ -76,6 +76,7 @@ export function storedMedia(
     width: 1200,
     height: 630
   }
+
   return {
     source: { key, kind: 'file', edited: '2026-01-01' },
     pipelineVersion: 2,

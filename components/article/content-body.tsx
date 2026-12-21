@@ -18,6 +18,7 @@ export function ContentBody({
 }) {
   const blocks = normalizeHeadingLevels(entry.blocks)
   const headings = getHeadings(blocks)
+
   return (
     <div className='article-grid'>
       <div className='article-body' data-link-preview-scope='article'>

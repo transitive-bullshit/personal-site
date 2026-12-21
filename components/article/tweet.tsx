@@ -20,6 +20,7 @@ export function ArticleTweet({
       </div>
     )
   }
+
   return (
     <a className='bookmark-link' href={'https://twitter.com/i/status/' + id}>
       View the original post on X{' '}

@@ -5,6 +5,7 @@ import type { Project, Snapshot } from './schema'
 export function getProjectHeroVideo(project: Project, snapshot: Snapshot) {
   if (project.type !== 'Video') return undefined
   const block = project.blocks.find((block) => block.type === 'video')
+
   return block?.type === 'video' && block.media && snapshot.media[block.media]
     ? block
     : undefined

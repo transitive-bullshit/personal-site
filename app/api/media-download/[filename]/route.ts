@@ -16,12 +16,15 @@ export async function GET(
   const { filename } = await params
   const asset = originals.get(filename)
   if (!asset) return new Response('Image not found', { status: 404 })
+
   try {
     const response = await fetch(asset.url, {
       signal: AbortSignal.timeout(30_000),
       redirect: 'error'
     })
+
     if (!response.ok || !response.body) throw new Error('Image unavailable')
+
     return new Response(response.body, {
       headers: {
         'Content-Type': asset.mime,

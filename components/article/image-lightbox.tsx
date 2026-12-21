@@ -20,6 +20,7 @@ import {
 import { imageDownloadSource } from './image-download'
 
 const motion = { duration: 240, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }
+
 const reducedMotion = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -44,14 +45,18 @@ export function ImageLightbox({
 }: LightboxImage & { children: ReactNode }) {
   const [gallery, setGallery] = useState<GalleryImage[]>([])
   const [index, setIndex] = useState(0)
+
   const { src, original, alt, width, height, unoptimized } =
     gallery[index] ?? image
+
   const [open, setOpen] = useState(false)
   const [preview, setPreview] = useState(image.src)
   const [ready, setReady] = useState(false)
+
   const [download, setDownload] = useState<
     'idle' | 'loading' | 'done' | 'error'
   >('idle')
+
   const trigger = useRef<HTMLButtonElement>(null)
   const frame = useRef<HTMLButtonElement | null>(null)
   const origin = useRef<DOMRect | null>(null)
@@ -67,6 +72,7 @@ export function ImageLightbox({
   const mountFrame = useCallback((node: HTMLButtonElement | null) => {
     frame.current = node
     if (!node || !origin.current || reducedMotion()) return
+
     animation.current = node.animate(
       [
         {
@@ -76,6 +82,7 @@ export function ImageLightbox({
       ],
       motion
     )
+
     return () => {
       animation.current?.cancel()
     }
@@ -86,17 +93,21 @@ export function ImageLightbox({
       const buttons = trigger.current
         ?.closest('article')
         ?.querySelectorAll<HTMLButtonElement>('.image-lightbox-trigger')
+
       const entries = Array.from(buttons ?? []).flatMap((button) => {
         const data = images.get(button)
         return data ? [{ ...data, trigger: button }] : []
       })
+
       setGallery(entries)
+
       setIndex(
         Math.max(
           0,
           entries.findIndex((entry) => entry.trigger === trigger.current)
         )
       )
+
       const inline = trigger.current?.querySelector('img')
       origin.current = inline?.getBoundingClientRect() ?? null
       setPreview(inline?.currentSrc || image.blurDataURL || image.src)
@@ -108,9 +119,11 @@ export function ImageLightbox({
     } else if (!closing.current) {
       closing.current = true
       const node = frame.current
+
       const destination = (gallery[index]?.trigger ?? trigger.current)
         ?.querySelector('img')
         ?.getBoundingClientRect()
+
       if (
         node &&
         destination &&
@@ -121,10 +134,12 @@ export function ImageLightbox({
         const current = getComputedStyle(node).transform
         animation.current?.cancel()
         const end = transformFrom(node.getBoundingClientRect(), destination)
+
         animation.current = node.animate(
           [{ transform: current }, { transform: end }],
           { ...motion, fill: 'forwards' }
         )
+
         void animation.current.finished.then(
           () => setOpen(false),
           () => setOpen(false)
@@ -145,11 +160,13 @@ export function ImageLightbox({
     const entry = gallery[next]
     if (!entry) return
     animation.current?.cancel()
+
     setPreview(
       entry.trigger.querySelector('img')?.currentSrc ||
         entry.blurDataURL ||
         entry.src
     )
+
     setReady(false)
     resetDownload()
     setIndex(next)
@@ -160,21 +177,26 @@ export function ImageLightbox({
     downloading.current = true
     const version = downloadVersion.current
     setDownload('loading')
+
     try {
       const { filename, src: downloadSrc } = imageDownloadSource(original)
+
       const response = await fetch(downloadSrc, {
         signal: AbortSignal.timeout(60_000)
       })
+
       if (!response.ok) throw new Error('Download failed')
       const url = URL.createObjectURL(await response.blob())
       const link = document.createElement('a')
       link.href = url
+
       link.download = `${
         alt
           .replace(/[^a-zA-Z0-9 _-]/g, '')
           .trim()
           .slice(0, 80) || 'image'
       }.${filename.split('.').at(-1)}`
+
       document.body.append(link)
       link.click()
       link.remove()

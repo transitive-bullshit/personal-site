@@ -7,10 +7,12 @@ import { useState, useSyncExternalStore } from 'react'
 // that has finished decoding so a larger rendition can replace it progressively.
 const loaded = new Map<string, { url: string; width: number }>()
 const listeners = new Set<() => void>()
+
 const subscribe = (listener: () => void) => {
   listeners.add(listener)
   return () => listeners.delete(listener)
 }
+
 const serverSnapshot = () => undefined
 
 export function ProjectCoverImage(props: ImageProps & { src: string }) {
@@ -19,6 +21,7 @@ export function ProjectCoverImage(props: ImageProps & { src: string }) {
     () => loaded.get(props.src)?.url,
     serverSnapshot
   )
+
   const [ready, setReady] = useState(false)
 
   return (
@@ -38,19 +41,25 @@ export function ProjectCoverImage(props: ImageProps & { src: string }) {
       }
       onLoad={(event) => {
         const image = event.currentTarget
+
         if (image.naturalWidth > 0 && image.currentSrc) {
           const existing = loaded.get(props.src)
+
           if (!existing || image.naturalWidth >= existing.width) {
             loaded.delete(props.src)
+
             loaded.set(props.src, {
               url: image.currentSrc,
               width: image.naturalWidth
             })
+
             if (loaded.size > 64) loaded.delete(loaded.keys().next().value!)
             for (const listener of listeners) listener()
           }
+
           setReady(true)
         }
+
         props.onLoad?.(event)
       }}
     />

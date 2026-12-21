@@ -8,6 +8,7 @@ export async function loadEnv() {
   for (const path of ['.env.local', '.env']) {
     try {
       const values = parseEnv(await readFile(path, 'utf8'))
+
       for (const [key, value] of Object.entries(values))
         process.env[key] ??= value
     } catch (err) {
@@ -19,6 +20,7 @@ export async function loadEnv() {
 export function canonicalJson(value: unknown, space = 2): string {
   function sort(input: unknown): unknown {
     if (Array.isArray(input)) return input.map(sort)
+
     if (input !== null && typeof input === 'object') {
       return Object.fromEntries(
         Object.entries(input)
@@ -26,8 +28,10 @@ export function canonicalJson(value: unknown, space = 2): string {
           .map(([key, item]) => [key, sort(item)])
       )
     }
+
     return input
   }
+
   return JSON.stringify(sort(value), null, space) + '\n'
 }
 
@@ -53,24 +57,30 @@ export async function publishSnapshot(
 
 export async function publishJson(value: unknown, path: string, space = 2) {
   const body = canonicalJson(value, space)
+
   try {
     if ((await readFile(path, 'utf8')) === body) return false
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err
   }
+
   await mkdir(dirname(path), { recursive: true })
   const temp = path + '.' + process.pid + '.tmp'
+
   try {
     const file = await open(temp, 'wx')
+
     try {
       await file.writeFile(body)
       await file.sync()
     } finally {
       await file.close()
     }
+
     await rename(temp, path)
   } finally {
     await unlink(temp).catch(() => {})
   }
+
   return true
 }

@@ -14,11 +14,13 @@ vi.mock('@/lib/content/load', async () => {
   const { readFileSync } = await import('node:fs')
   const { snapshotSchema } = await import('../lib/content/schema')
   const { resolveContentLinks } = await import('../lib/content/content-links')
+
   const content = resolveContentLinks(
     snapshotSchema.parse(
       JSON.parse(readFileSync('content/snapshot.json', 'utf8'))
     )
   )
+
   return {
     content,
     articles: Object.values(content.articles),
@@ -34,6 +36,7 @@ const snapshot = resolveContentLinks(
     JSON.parse(readFileSync('content/snapshot.json', 'utf8'))
   )
 )
+
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Markdown representations', () => {
@@ -42,10 +45,13 @@ describe('Markdown representations', () => {
       ...Object.values(snapshot.articles),
       ...Object.values(snapshot.projects ?? {})
     ]
+
     const fetcher = vi
       .fn<typeof fetch>()
       .mockRejectedValue(new Error('Unexpected runtime fetch'))
+
     vi.stubGlobal('fetch', fetcher)
+
     expect(generateStaticParams()).toEqual([
       { path: ['index'] },
       { path: ['projects'] },
@@ -55,12 +61,14 @@ describe('Markdown representations', () => {
         path: ['projects', slug]
       }))
     ])
+
     for (const entry of entries) {
       const body = entryMarkdown(entry, snapshot)
       expect(body.startsWith('# ')).toBe(true)
       expect(body).toContain('Canonical URL: ' + site.origin)
       expect(body).not.toMatch(/\[object Object\]/)
     }
+
     expect(fetcher).not.toHaveBeenCalled()
   })
 
@@ -111,6 +119,7 @@ describe('Markdown representations', () => {
         children: []
       }
     ]
+
     const body = markdownBlocks(blocks, snapshot, '/example')
     expect(body).toContain('<a id="' + '1'.repeat(32) + '"></a>\n\n## Intro')
     expect(body).toContain('- Parent\n\n  1. Child')
@@ -122,15 +131,18 @@ describe('Markdown representations', () => {
     expect(
       markdownText([{ ...plainSpan('Section'), href: '#intro' }], '/example')
     ).toBe('[Section](<' + site.origin + '/example#intro>)')
+
     expect(
       markdownText(
         [{ ...plainSpan('[danger]'), href: 'javascript:alert(1)' }],
         '/example'
       )
     ).toBe('\\[danger\\]')
+
     expect(
       markdownText([{ ...plainSpan('a`b'), code: true }], '/example')
     ).toBe('`` a`b ``')
+
     expect(
       markdownText(
         [plainSpan('Normal prose. A well-known project.')],
@@ -146,10 +158,13 @@ describe('Markdown representations', () => {
           '/api/social-image?id=d1b5dcf8-b9ff-425b-8aef-5ce6f0730202'
       )
     )
+
     expect(response.status).toBe(308)
+
     expect(response.headers.get('location')).toMatch(
       /^\/api\/social-image\/nextjs-notion-starter-kit\?v=[a-f0-9]{16}$/
     )
+
     expect(
       legacyImage(new Request(site.origin + '/api/social-image?id=not-public'))
         .status

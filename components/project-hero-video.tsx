@@ -1,5 +1,6 @@
 'use client'
 
+/* oxlint-disable jsx-a11y/media-has-caption -- Imported videos have no caption source. */
 import { useEffect, useRef, useState } from 'react'
 import { PlayIcon } from 'lucide-react'
 import type { Media } from '@/lib/content/schema'
@@ -21,6 +22,7 @@ export function ProjectHeroVideo({
   const [started, setStarted] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(false)
+
   const poster = cover
     ? (cover.variants.at(-1) ?? cover.original).url
     : media.poster?.url
@@ -59,6 +61,7 @@ export function ProjectHeroVideo({
           if (video.current?.parentElement?.contains(document.activeElement)) {
             video.current.focus()
           }
+
           setStarted(true)
           setPending(false)
         }}
@@ -83,6 +86,7 @@ export function ProjectHeroVideo({
           onClick={async () => {
             if (pending) return
             setPending(true)
+
             try {
               await video.current?.play()
             } catch {
@@ -128,6 +132,7 @@ function formatDuration(seconds: number) {
   const hours = Math.floor(total / 3600)
   const minutes = Math.floor((total % 3600) / 60)
   const secs = String(total % 60).padStart(2, '0')
+
   return hours
     ? `${hours}:${String(minutes).padStart(2, '0')}:${secs}`
     : `${minutes}:${secs}`
@@ -137,6 +142,7 @@ function spokenDuration(seconds: number) {
   const total = Math.max(1, Math.round(seconds))
   const minutes = Math.floor(total / 60)
   const secs = total % 60
+
   return [
     minutes ? `${minutes} minute${minutes === 1 ? '' : 's'}` : '',
     secs ? `${secs} second${secs === 1 ? '' : 's'}` : ''

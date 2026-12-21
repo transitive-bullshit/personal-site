@@ -3,6 +3,7 @@ import { publicFetch } from '@/scripts/public-fetch'
 export const runtime = 'nodejs'
 
 const maxImageBytes = 4 * 1024 * 1024
+
 const allowedTypes = new Set([
   'image/avif',
   'image/gif',
@@ -16,6 +17,7 @@ async function readBounded(response: Response) {
   if (!reader) throw new Error('Empty image')
   const chunks: Uint8Array[] = []
   let length = 0
+
   try {
     for (;;) {
       const chunk = await reader.read()
@@ -27,17 +29,21 @@ async function readBounded(response: Response) {
   } finally {
     await reader.cancel().catch(() => {})
   }
+
   const body = new Uint8Array(length)
   let offset = 0
+
   for (const chunk of chunks) {
     body.set(chunk, offset)
     offset += chunk.length
   }
+
   return body
 }
 
 export async function GET(request: Request) {
   const requested = new URL(request.url).searchParams.get('url')
+
   if (!requested || requested.length > 2048)
     return new Response('Invalid URL', { status: 400 })
 
@@ -45,8 +51,10 @@ export async function GET(request: Request) {
     const response = await publicFetch(requested, {
       signal: AbortSignal.timeout(15_000)
     })
+
     const type = response.headers.get('content-type')?.split(';')[0]?.trim()
     const declaredLength = Number(response.headers.get('content-length'))
+
     if (
       !response.ok ||
       !type ||
@@ -56,7 +64,9 @@ export async function GET(request: Request) {
       await response.body?.cancel()
       return new Response('Image unavailable', { status: 422 })
     }
+
     const body = await readBounded(response)
+
     return new Response(body, {
       headers: {
         'Cache-Control':
