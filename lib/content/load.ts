@@ -7,6 +7,7 @@ import { validateSnapshot } from './references'
 
 function load() {
   let raw: string
+
   try {
     raw = readFileSync(join(process.cwd(), 'content/snapshot.json'), 'utf8')
   } catch {
@@ -14,6 +15,7 @@ function load() {
       'Missing content snapshot. Run pnpm content:sync and commit content/snapshot.json before building.'
     )
   }
+
   const snapshot = snapshotSchema.parse(JSON.parse(raw))
   validateSnapshot(snapshot)
   return resolveContentLinks(snapshot)

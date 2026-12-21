@@ -8,6 +8,7 @@ export function GET(request: Request) {
   const id = new URL(request.url).searchParams.get('id')
   const route = id && resolveRoute(compactId(id), content.routes)
   if (!route) return new Response('Article not found', { status: 404 })
+
   return new Response(null, {
     status: 308,
     headers: {

@@ -10,8 +10,8 @@ import type {
 } from '../../lib/content/schema'
 import { compactId, rewriteLink } from '../../lib/content/routes'
 import { site, sourceContract } from '../../lib/site'
+import type { NotionSourceClient } from './source'
 import {
-  NotionSourceClient,
   propertyById,
   type NotionBlock,
   type NotionPage,
@@ -34,6 +34,7 @@ const richResponseSchema = z
     })
   })
   .passthrough()
+
 export function richText(value: unknown): RichText[] {
   return z
     .array(richResponseSchema)
@@ -50,11 +51,13 @@ export function richText(value: unknown): RichText[] {
       equation: span.type === 'equation' ? true : undefined
     }))
 }
+
 export function plainText(value: unknown) {
   return richText(value)
     .map((part) => part.text)
     .join('')
 }
+
 export function plainSpan(text: string, href?: string): RichText {
   return {
     text,
@@ -67,12 +70,14 @@ export function plainSpan(text: string, href?: string): RichText {
     color: 'default'
   }
 }
+
 const richBodySchema = z
   .object({
     rich_text: z.array(richResponseSchema),
     color: z.string().optional()
   })
   .passthrough()
+
 const fileSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('file'), file: z.object({ url: z.url() }) }),
   z.object({
@@ -80,11 +85,13 @@ const fileSchema = z.discriminatedUnion('type', [
     external: z.object({ url: z.url() })
   })
 ])
+
 type ImportMedia = (
   source: MediaSource,
   url: string,
   refresh?: () => Promise<string>
 ) => Promise<string>
+
 type NormalizerOptions = {
   linkRoutes?: Record<string, RouteRecord>
   skipMedia?: boolean
@@ -125,8 +132,10 @@ export class Normalizer {
       this.warnings.push('Skipped unsynced media ' + key + ' in fast mode')
       return undefined
     }
+
     const file = fileSchema.parse(value)
     const url = file.type === 'file' ? file.file.url : file.external.url
+
     return this.importMedia(
       {
         key,
@@ -151,17 +160,22 @@ export class Normalizer {
   ): Promise<Article['icon']> {
     if (!value) return undefined
     const icon = z.object({ type: z.string() }).passthrough().parse(value)
+
     if (icon.type === 'emoji')
       return { type: 'emoji', value: z.string().parse(icon.emoji) }
+
     if (icon.type === 'custom_emoji') {
       const custom = z.object({ url: z.url() }).parse(icon.custom_emoji)
+
       const media = await this.file(
         { type: 'external', external: { url: custom.url } },
         key,
         edited
       )
+
       return media ? { type: 'image', media } : undefined
     }
+
     const media = await this.file(value, key, edited)
     return media ? { type: 'image', media } : undefined
   }
@@ -174,9 +188,12 @@ export class Normalizer {
       page.id,
       propertyById(page, propertyIds.Author!)
     )
+
     const common = await this.pageContent(page, propertyIds)
+
     if (!common.published)
       throw new Error('Published article has no Published date: ' + page.id)
+
     return {
       ...common,
       published: common.published,
@@ -191,10 +208,12 @@ export class Normalizer {
     const prop = (name: string) => propertyById(page, propertyIds[name]!)
     const author = await this.api.fullProperty(page.id, prop('Author'))
     const tweet = await this.api.fullProperty(page.id, prop('Tweet'))
+
     const type = z
       .object({ name: z.string() })
       .nullable()
       .parse(prop('Type').select)?.name
+
     return projectSchema.parse({
       ...(await this.pageContent(page, propertyIds)),
       authors: z
@@ -219,17 +238,22 @@ export class Normalizer {
     propertyIds: Record<string, string>
   ): Promise<Omit<Article, 'author' | 'published'> & { published?: string }> {
     const prop = (name: string) => propertyById(page, propertyIds[name]!)
+
     const rich = async (name: string) => {
       const property = await this.api.fullProperty(page.id, prop(name))
       return plainText(property[property.type])
     }
+
     const title = await rich('Name')
     const description = await rich('Description')
+
     const date = z
       .object({ start: z.string() })
       .nullable()
       .parse(prop('Published').date)
+
     const blocks = await this.blocks(page.id)
+
     return {
       id: page.id,
       title,
@@ -266,18 +290,22 @@ export class Normalizer {
   ): Promise<Block[]> {
     if (ancestors.has(parent))
       throw new Error('Cyclic block reference: ' + parent)
+
     const next = new Set([...ancestors, parent])
     const result: Block[] = []
+
     for (const block of await this.api.children(parent)) {
       try {
         const normalized = await this.block(block, next)
         if (normalized) result.push(normalized)
       } catch (err) {
         throw new Error(
-          `Block ${block.id} (${block.type}): ${err instanceof Error ? err.message : String(err)}`
+          `Block ${block.id} (${block.type}): ${err instanceof Error ? err.message : String(err)}`,
+          { cause: err }
         )
       }
     }
+
     return result
   }
 
@@ -286,27 +314,35 @@ export class Normalizer {
     ancestors: Set<string>
   ): Promise<Block | undefined> {
     this.blockCounts[block.type] = (this.blockCounts[block.type] ?? 0) + 1
+
     if (block.type === 'child_page') {
       this.warnings.push('Excluded child page ' + block.id)
       return undefined
     }
+
     const data = z.record(z.string(), z.unknown()).parse(block[block.type])
     const base = { id: block.id, children: [] as Block[] }
+
     if (block.type === 'child_database')
       return { ...base, ...(await this.databaseTable(block.id)) }
+
     if (block.type === 'table') {
       const rows = await this.api.children(block.id)
       const width = z.number().int().positive().parse(data.table_width)
+
       const cells = rows.map((row) => {
         if (row.type !== 'table_row')
           throw new Error('Unexpected child of table')
+
         const values = z
           .object({ cells: z.array(z.unknown()) })
           .parse(row.table_row)
           .cells.map((cell) => this.text(cell))
+
         if (values.length !== width) throw new Error('Table row width mismatch')
         return values
       })
+
       return {
         ...base,
         type: 'table',
@@ -316,10 +352,12 @@ export class Normalizer {
         rowHeader: z.boolean().parse(data.has_row_header)
       }
     }
+
     if (block.type === 'synced_block') {
       const synced = z
         .object({ synced_from: z.object({ block_id: z.string() }).nullable() })
         .parse(data)
+
       return {
         ...base,
         type: 'synced_block',
@@ -329,10 +367,13 @@ export class Normalizer {
         )
       }
     }
+
     const children = block.has_children
       ? await this.blocks(block.id, ancestors)
       : []
+
     const withChildren = { ...base, children }
+
     if (
       [
         'paragraph',
@@ -349,10 +390,12 @@ export class Normalizer {
       ].includes(block.type)
     ) {
       const body = richBodySchema.parse(data)
+
       const text = {
         richText: this.text(body.rich_text),
         color: body.color ?? 'default'
       }
+
       switch (block.type) {
         case 'heading_1':
           return { ...withChildren, ...text, type: 'heading', level: 1 }
@@ -396,11 +439,14 @@ export class Normalizer {
           return { ...withChildren, ...text, type: block.type }
       }
     }
+
     if (['image', 'video', 'audio', 'file', 'pdf'].includes(block.type)) {
       const caption = this.text(data.caption ?? [])
+
       if (block.type === 'video' && data.type === 'external') {
         const external = z.object({ url: z.url() }).parse(data.external)
         const host = new URL(external.url).hostname
+
         if (
           [
             'youtube.com',
@@ -413,19 +459,24 @@ export class Normalizer {
           return { ...withChildren, type: 'video', url: external.url, caption }
         }
       }
+
       const refresh = async () => {
         const fresh = z
           .record(z.string(), z.unknown())
           .parse(await this.api.request('blocks/' + block.id))
+
         return fresh[block.type]
       }
+
       const media = await this.file(
         data,
         block.id,
         block.last_edited_time,
         refresh
       )
+
       if (!media) return undefined
+
       if (block.type === 'file' || block.type === 'pdf')
         return {
           ...withChildren,
@@ -434,12 +485,16 @@ export class Normalizer {
           name: z.string().parse(data.name ?? 'Download attachment'),
           caption
         }
+
       if (block.type === 'image')
         return { ...withChildren, type: 'image', media, caption }
+
       if (block.type === 'video')
         return { ...withChildren, type: 'video', media, caption }
+
       return { ...withChildren, type: 'audio', media, caption }
     }
+
     if (
       block.type === 'bookmark' ||
       block.type === 'embed' ||
@@ -447,9 +502,12 @@ export class Normalizer {
     ) {
       const url = z.url().parse(data.url)
       const caption = this.text(data.caption ?? [])
+
       if (block.type === 'bookmark')
         return { ...withChildren, type: 'bookmark', url, caption }
+
       const parsed = new URL(url)
+
       const tweetId = [
         'twitter.com',
         'www.twitter.com',
@@ -459,6 +517,7 @@ export class Normalizer {
       ].includes(parsed.hostname)
         ? parsed.pathname.match(/\/status\/(\d+)/)?.[1]
         : undefined
+
       return {
         ...withChildren,
         type: 'embed',
@@ -467,15 +526,18 @@ export class Normalizer {
         tweetId
       }
     }
+
     if (block.type === 'link_to_page') {
       const link = z
         .object({ type: z.literal('page_id'), page_id: z.string() })
         .parse(data)
+
       const url = rewriteLink(
         'https://www.notion.so/' + compactId(link.page_id),
         this.options.linkRoutes ?? this.routes,
         sourceContract.rootPageId
       )
+
       return {
         ...withChildren,
         type: 'paragraph',
@@ -488,12 +550,14 @@ export class Normalizer {
         color: 'default'
       }
     }
+
     if (block.type === 'equation')
       return {
         ...withChildren,
         type: 'equation',
         expression: z.string().parse(data.expression)
       }
+
     switch (block.type) {
       case 'divider':
       case 'table_of_contents':
@@ -501,15 +565,19 @@ export class Normalizer {
       case 'column':
         return { ...withChildren, type: block.type }
     }
+
     throw new Error('Unsupported Notion block type: ' + block.type)
   }
 
   async databaseTable(id: string) {
     const database = await this.api.database(id)
+
     if (database.data_sources.length !== 1)
       throw new Error('Inline database must contain exactly one data source')
+
     const sourceId = database.data_sources[0]!.id
     const source = await this.api.source(sourceId)
+
     const columns = Object.entries(source.properties).sort(
       ([a, av], [b, bv]) => {
         if (av.type === 'title') return -1
@@ -517,14 +585,19 @@ export class Normalizer {
         return a.localeCompare(b, 'en')
       }
     )
+
     const pages = await this.api.rows(sourceId)
     const rows = []
+
     for (const page of pages) {
       const cells = []
+
       for (const [, column] of columns)
         cells.push(await this.cell(page, column))
+
       rows.push({ id: page.id, cells })
     }
+
     rows.sort(
       (a, b) =>
         a.cells[0]!.map((s) => s.text)
@@ -532,6 +605,7 @@ export class Normalizer {
           .localeCompare(b.cells[0]!.map((s) => s.text).join(''), 'en') ||
         a.id.localeCompare(b.id)
     )
+
     return {
       type: 'table' as const,
       columns: columns.map(([name]) => name),
@@ -549,14 +623,18 @@ export class Normalizer {
       page.id,
       propertyById(page, column.id)
     )
+
     return this.propertyCell(property)
   }
 
   propertyCell(property: z.infer<typeof propertySchema>): RichText[] {
     const value = property[property.type]
+
     if (property.type === 'title' || property.type === 'rich_text')
       return this.text(value)
+
     if (value === null) return []
+
     switch (property.type) {
       case 'number':
         return [plainSpan(String(z.number().parse(value)))]
@@ -564,6 +642,7 @@ export class Normalizer {
         return [plainSpan(z.boolean().parse(value) ? 'Yes' : 'No')]
       case 'url': {
         const url = z.url().parse(value)
+
         return [
           plainSpan(
             url.replace(/^https?:\/\//, ''),
@@ -601,6 +680,7 @@ export class Normalizer {
         const date = z
           .object({ start: z.string(), end: z.string().nullable() })
           .parse(value)
+
         return [plainSpan(date.start + (date.end ? ' – ' + date.end : ''))]
       }
       case 'created_time':
@@ -611,6 +691,7 @@ export class Normalizer {
           .object({ type: z.string() })
           .passthrough()
           .parse(value)
+
         return this.propertyCell({ ...formula, id: property.id })
       }
       default:

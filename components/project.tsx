@@ -30,11 +30,13 @@ export function ProjectPage({
   snapshot: Snapshot
 }) {
   const hero = getProjectHeroVideo(project, snapshot)
+
   const SourceIcon =
     project.source &&
     ['github.com', 'www.github.com'].includes(new URL(project.source).hostname)
       ? SiGithub
       : CodeIcon
+
   const body = hero
     ? {
         ...project,

@@ -25,17 +25,21 @@ function isThemeName(theme: string | undefined): theme is ThemeName {
 
 export function ThemeToggle() {
   const { setTheme, resolvedTheme } = useTheme()
+
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false
   )
+
   const currentTheme =
     mounted && isThemeName(resolvedTheme) ? resolvedTheme : undefined
+
   const current = currentTheme ? themes[currentTheme] : undefined
   const nextTheme = currentTheme ? nextThemes[currentTheme] : 'dark'
   const next = themes[nextTheme]
   const Icon = current?.icon
+
   const label = current
     ? `${current.label}. Switch to ${next.label}`
     : 'Switch color mode'

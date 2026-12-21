@@ -16,6 +16,7 @@ import { site } from '../lib/site'
 const snapshot = contentFixture()
 snapshot.media.cover = storedMedia()
 const article = { ...snapshot.articles[articleId]!, cover: 'cover' }
+
 afterEach(() => {
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
@@ -28,7 +29,9 @@ it('uses the current Learn in Public hero directly, including after slug or cove
     id: '3f7edb27f12481ad887ee8617d554ab2',
     slug: 'renamed-learn-in-public'
   }
+
   const cover = snapshot.media.cover!.variants.at(-1)!
+
   expect(articleSocialImage(essay, snapshot)).toEqual({
     url: cover.url,
     width: cover.width,
@@ -36,14 +39,18 @@ it('uses the current Learn in Public hero directly, including after slug or cove
     alt: essay.title,
     type: cover.mime
   })
+
   expect(articleJsonLd(essay, snapshot).image[0]).toBe(cover.url)
+
   const replacement = {
     ...snapshot,
     media: { cover: storedMedia('cover', '2'.repeat(64), '4'.repeat(64)) }
   }
+
   expect(socialImageUrl(essay, replacement)).toBe(
     replacement.media.cover.variants.at(-1)!.url
   )
+
   expect(socialImageUrl({ ...essay, cover: undefined }, snapshot)).toContain(
     '/api/social-image/renamed-learn-in-public?v='
   )
@@ -51,6 +58,7 @@ it('uses the current Learn in Public hero directly, including after slug or cove
 
 it('uses the AI Cyberswarm Warfare cover directly as its social image', () => {
   const essay = { ...article, id: '3f7edb27f12481bcb191fcff5dcafd41' }
+
   expect(socialImageUrl(essay, snapshot)).toBe(
     snapshot.media.cover!.variants.at(-1)!.url
   )
@@ -58,29 +66,38 @@ it('uses the AI Cyberswarm Warfare cover directly as its social image', () => {
 
 it('versions canonical social URLs when visible metadata or the cached cover changes', () => {
   const url = socialImageUrl(article, snapshot)
+
   expect(url).toMatch(
     new RegExp('/api/social-image/' + article.slug + '\\?v=[a-f0-9]{16}$')
   )
+
   expect(socialImageUrl({ ...article }, snapshot)).toBe(url)
+
   expect(
     socialImageUrl({ ...article, title: 'Changed title' }, snapshot)
   ).not.toBe(url)
+
   expect(
     socialImageUrl({ ...article, description: 'Changed description' }, snapshot)
   ).not.toBe(url)
+
   expect(socialImageUrl({ ...article, cover: undefined }, snapshot)).not.toBe(
     url
   )
+
   const replacement = {
     ...snapshot,
     media: { cover: storedMedia('cover', '2'.repeat(64), '4'.repeat(64)) }
   }
+
   expect(socialImageUrl(article, replacement)).not.toBe(url)
+
   expect(socialImageData(article, snapshot).cover).toBe(
     'https://assets.cultural-alignment.com/personal-site/media/' +
       '3'.repeat(64) +
       '.webp'
   )
+
   expect(articleJsonLd(article, snapshot).image[0]).toBe(url)
 })
 
@@ -88,6 +105,7 @@ it('restricts renderer fetches to immutable images in the site bucket namespace'
   expect(allowedSocialImageUrl(socialImageData(article, snapshot).cover!)).toBe(
     true
   )
+
   for (const url of [
     'http://127.0.0.1/image.png',
     'https://example.com/image.png',
@@ -105,35 +123,44 @@ it('renders a 1200×630 WebP with the cover and CDN cache headers', async () => 
   })
     .png()
     .toBuffer()
+
   const fetcher = vi.fn<typeof fetch>().mockImplementation(
     async () =>
       new Response(new Uint8Array(cover), {
         headers: { 'content-type': 'image/png' }
       })
   )
+
   vi.stubGlobal('fetch', fetcher)
   const response = await renderSocialImage(socialImageData(article, snapshot))
   expect(response.headers.get('content-type')).toBe('image/webp')
+
   expect(response.headers.get('cache-control')).toBe(
     'public, max-age=0, must-revalidate'
   )
+
   expect(response.headers.get('cdn-cache-control')).toBe(
     'public, max-age=86400, stale-while-revalidate=604800'
   )
+
   expect(response.headers.get('vercel-cdn-cache-control')).toBe(
     'public, max-age=31536000, immutable'
   )
+
   const bytes = Buffer.from(await response.arrayBuffer())
   const metadata = await sharp(bytes).metadata()
+
   expect([metadata.width, metadata.height, metadata.format]).toEqual([
     1200,
     630,
     'webp'
   ])
+
   const pixel = await sharp(bytes)
     .extract({ left: 0, top: 0, width: 1, height: 1 })
     .raw()
     .toBuffer()
+
   expect(pixel[0]).toBeGreaterThan(150)
   expect(pixel[1]).toBeLessThan(20)
   expect(fetcher).toHaveBeenCalledTimes(1)
@@ -143,26 +170,34 @@ it('renders without remote requests and keeps CDN caching when a cover fails', a
   const fetcher = vi
     .fn<typeof fetch>()
     .mockResolvedValue(new Response('Not found', { status: 404 }))
+
   vi.stubGlobal('fetch', fetcher)
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   const data = socialImageData(article, snapshot)
   const plain = await renderSocialImage({ ...data, cover: undefined })
+
   expect(
     await sharp(Buffer.from(await plain.arrayBuffer())).metadata()
   ).toMatchObject({ width: 1200, height: 630, format: 'webp' })
+
   expect(fetcher).not.toHaveBeenCalled()
   const fallback = await renderSocialImage(data)
+
   expect(fallback.headers.get('cache-control')).toBe(
     'public, max-age=0, must-revalidate'
   )
+
   expect(fallback.headers.get('cdn-cache-control')).toBe(
     'public, max-age=86400, stale-while-revalidate=604800'
   )
+
   expect(fallback.headers.get('vercel-cdn-cache-control')).toBe(
     'public, max-age=31536000, immutable'
   )
+
   expect(fetcher).toHaveBeenCalledOnce()
   expect(fetcher.mock.calls[0]![0]).toBe(data.cover)
+
   expect(
     await sharp(Buffer.from(await fallback.arrayBuffer())).metadata()
   ).toMatchObject({ width: 1200, height: 630, format: 'webp' })
@@ -178,6 +213,7 @@ it('centers balanced short and long titles in the actual rendered pixels', async
       title,
       cover: undefined
     })
+
     const { data, info } = await sharp(
       Buffer.from(await response.arrayBuffer())
     )
@@ -185,11 +221,14 @@ it('centers balanced short and long titles in the actual rendered pixels', async
       .removeAlpha()
       .raw()
       .toBuffer({ resolveWithObject: true })
+
     let left = info.width
     let right = 0
+
     for (let y = 0; y < info.height; y++)
       for (let x = 0; x < info.width; x++) {
         const index = (y * info.width + x) * info.channels
+
         if (
           data[index]! < 60 &&
           data[index + 1]! < 60 &&
@@ -199,6 +238,7 @@ it('centers balanced short and long titles in the actual rendered pixels', async
           right = Math.max(right, x)
         }
       }
+
     expect(right).toBeGreaterThan(left)
     expect(Math.abs(134 + (left + right) / 2 - 600)).toBeLessThan(3)
   }
@@ -209,20 +249,25 @@ it.each(['preview', 'production'])(
   (environment) => {
     vi.stubEnv('VERCEL_ENV', environment)
     vi.stubEnv('VERCEL_URL', 'personal-site-build-123.vercel.app')
+
     vi.stubEnv(
       'VERCEL_PROJECT_PRODUCTION_URL',
       'personal-site-nu-nine-53.vercel.app'
     )
+
     vi.stubEnv(
       'VERCEL_BRANCH_URL',
       'personal-site-git-feature-saasify.vercel.app'
     )
+
     const url = socialImageUrl(article, snapshot)
+
     expect(new URL(url).origin).toBe(
       environment === 'production'
         ? 'https://personal-site-nu-nine-53.vercel.app'
         : 'https://personal-site-git-feature-saasify.vercel.app'
     )
+
     expect(new URL(url).pathname).toBe('/api/social-image/' + article.slug)
     const jsonLd = articleJsonLd(article, snapshot)
     expect(jsonLd.image[0]).toBe(url)
@@ -242,10 +287,12 @@ it('uses the deployment URL as a preview fallback when there is no branch alias'
   vi.stubEnv('VERCEL_ENV', 'preview')
   vi.stubEnv('VERCEL_BRANCH_URL', undefined)
   vi.stubEnv('VERCEL_URL', 'personal-site-preview.vercel.app')
+
   vi.stubEnv(
     'VERCEL_PROJECT_PRODUCTION_URL',
     'personal-site-nu-nine-53.vercel.app'
   )
+
   expect(new URL(socialImageUrl(article, snapshot)).origin).toBe(
     'https://personal-site-preview.vercel.app'
   )

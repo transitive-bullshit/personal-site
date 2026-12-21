@@ -7,6 +7,7 @@ import { content } from './load'
 const articlePreviews: LinkPreviewData[] = Object.values(content.articles).map(
   (article) => {
     const media = article.cover ? content.media[article.cover] : undefined
+
     return {
       url: '/' + article.slug,
       title: article.title,
@@ -24,6 +25,7 @@ export const internalLinkPreviews: LinkPreviewData[] = [
   ...articlePreviews,
   ...Object.values(content.projects ?? {}).map((project) => {
     const media = project.cover ? content.media[project.cover] : undefined
+
     return {
       url: '/projects/' + project.slug,
       title: project.title,

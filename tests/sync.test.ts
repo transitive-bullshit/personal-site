@@ -1,3 +1,5 @@
+import type * as SearchIndexModule from '../scripts/search-index'
+import type * as IOModule from '../scripts/io'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -28,15 +30,15 @@ import type { Snapshot } from '../lib/content/schema'
 // Filesystem destinations and credentials are isolated; normalization, importing,
 // reference validation, and atomic publication stay real.
 vi.mock('../scripts/io', async (original) => ({
-  ...(await original<typeof import('../scripts/io')>()),
-  loadEnv: vi.fn<typeof import('../scripts/io').loadEnv>(),
-  readSnapshot: vi.fn<typeof import('../scripts/io').readSnapshot>(),
-  publishSnapshot: vi.fn<typeof import('../scripts/io').publishSnapshot>()
+  ...(await original<typeof IOModule>()),
+  loadEnv: vi.fn<typeof IOModule.loadEnv>(),
+  readSnapshot: vi.fn<typeof IOModule.readSnapshot>(),
+  publishSnapshot: vi.fn<typeof IOModule.publishSnapshot>()
 }))
+
 vi.mock('../scripts/search-index', async (original) => ({
-  ...(await original<typeof import('../scripts/search-index')>()),
-  publishSearchIndex:
-    vi.fn<typeof import('../scripts/search-index').publishSearchIndex>()
+  ...(await original<typeof SearchIndexModule>()),
+  publishSearchIndex: vi.fn<typeof SearchIndexModule.publishSearchIndex>()
 }))
 
 let rows: MockInstance<NotionSourceClient['rows']>
@@ -46,6 +48,7 @@ let snapshotPath: string
 let previous: Snapshot
 let argv: string[]
 let exitCode: typeof process.exitCode
+
 const propertyIds = Object.fromEntries(
   [
     'Name',
@@ -63,6 +66,7 @@ const propertyIds = Object.fromEntries(
     'YouTube'
   ].map((name) => [name, name])
 )
+
 function span(text: string) {
   return {
     type: 'text',
@@ -78,6 +82,7 @@ function span(text: string) {
     }
   }
 }
+
 function row(id: string, slug: string, isPublic = true): NotionPage {
   return {
     id,
@@ -125,6 +130,7 @@ function row(id: string, slug: string, isPublic = true): NotionPage {
 beforeEach(async () => {
   argv = process.argv
   exitCode = process.exitCode
+
   process.argv = [
     process.execPath,
     'scripts/sync.ts',
@@ -133,26 +139,34 @@ beforeEach(async () => {
     '--force',
     '--prune'
   ]
+
   directory = await mkdtemp(join(tmpdir(), 'personal-site-sync-'))
   snapshotPath = join(directory, 'snapshot.json')
   previous = contentFixture()
-  const io =
-    await vi.importActual<typeof import('../scripts/io')>('../scripts/io')
+
+  const io = await vi.importActual<typeof IOModule>('../scripts/io')
+
   await io.publishSnapshot(previous, snapshotPath)
   vi.mocked(loadEnv).mockResolvedValue(undefined)
+
   vi.mocked(readSnapshot).mockImplementation(() =>
     io.readSnapshot(snapshotPath)
   )
+
   vi.mocked(publishSnapshot).mockImplementation((snapshot) =>
     io.publishSnapshot(snapshot, snapshotPath)
   )
-  const search = await vi.importActual<
-    typeof import('../scripts/search-index')
-  >('../scripts/search-index')
+
+  const search = await vi.importActual<typeof SearchIndexModule>(
+    '../scripts/search-index'
+  )
+
   vi.mocked(publishSearchIndex).mockImplementation((snapshot) =>
     search.publishSearchIndex(snapshot, join(directory, 'search-index.json'))
   )
+
   vi.stubEnv('NOTION_TOKEN', 'fixture')
+
   for (const [key, value] of Object.entries({
     S3_API_ENDPOINT: 'https://storage.example.com',
     S3_PUBLIC_URL: 'https://assets.example.com',
@@ -161,13 +175,16 @@ beforeEach(async () => {
     S3_SECRET_ACCESS_KEY: 'fixture'
   }))
     vi.stubEnv(key, value)
+
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.spyOn(MediaStorage.prototype, 'exists').mockResolvedValue(true)
   const open = MediaCache.open.bind(MediaCache)
+
   vi.spyOn(MediaCache, 'open').mockImplementation(() =>
     open(join(directory, 'media-cache.json'))
   )
+
   vi.spyOn(NotionSourceClient.prototype, 'verify').mockResolvedValue({
     propertyIds,
     source: {
@@ -179,11 +196,14 @@ beforeEach(async () => {
       properties: {}
     }
   })
+
   rows = vi.spyOn(NotionSourceClient.prototype, 'rows').mockResolvedValue([])
+
   children = vi
     .spyOn(NotionSourceClient.prototype, 'children')
     .mockResolvedValue([])
 })
+
 afterEach(async () => {
   process.argv = argv
   process.exitCode = exitCode
@@ -196,40 +216,50 @@ afterEach(async () => {
 
 it('imports public project bodies, excludes private bodies, and prunes only the selected collection', async () => {
   const privateId = 'e'.repeat(32)
+
   previous.projects![privateId] = {
     ...previous.projects![projectId]!,
     id: privateId,
     slug: 'private-project',
     blocks: []
   }
+
   previous.projectRoutes![privateId] = {
     slug: 'private-project',
     active: true,
     aliases: []
   }
+
   const missingId = '8'.repeat(32)
+
   previous.projects![missingId] = {
     ...previous.projects![projectId]!,
     id: missingId,
     slug: 'missing-project',
     blocks: []
   }
+
   previous.projectRoutes![missingId] = {
     slug: 'missing-project',
     active: true,
     aliases: []
   }
+
   previous.articles[articleId]!.cover = 'cover'
   previous.media.cover = storedMedia()
   previous.routes[articleId]!.aliases = ['saved-article-alias']
-  const io =
-    await vi.importActual<typeof import('../scripts/io')>('../scripts/io')
+
+  const io = await vi.importActual<typeof IOModule>('../scripts/io')
+
   await io.publishSnapshot(previous, snapshotPath)
+
   rows.mockResolvedValue([
     row(projectId, 'fixture-project'),
     row(privateId, 'private-project', false)
   ])
+
   const block = paragraph('f'.repeat(32), 'Imported body')
+
   children.mockResolvedValue([
     {
       id: block.id,
@@ -239,10 +269,12 @@ it('imports public project bodies, excludes private bodies, and prunes only the 
       paragraph: { rich_text: [span('Imported body')], color: 'default' }
     }
   ])
+
   await main()
   const saved = JSON.parse(await readFile(snapshotPath, 'utf8')) as Snapshot
   expect(saved.articles).toEqual(previous.articles)
   expect(saved.routes).toEqual(previous.routes)
+
   expect(saved.projects).toEqual({
     [projectId]: {
       id: projectId,
@@ -259,23 +291,29 @@ it('imports public project bodies, excludes private bodies, and prunes only the 
       blocks: [block]
     }
   })
+
   expect(saved.projectRoutes![privateId]!.active).toBe(false)
   expect(saved.projectRoutes![missingId]!.active).toBe(false)
   expect(saved.media).toEqual(previous.media)
+
   expect(rows).toHaveBeenCalledExactlyOnceWith(
     projectSourceContract.dataSourceId
   )
+
   expect(children).toHaveBeenCalledExactlyOnceWith(projectId)
 })
 
 it('stops before publication if either selected collection cannot be discovered', async () => {
   process.argv = [process.execPath, 'scripts/sync.ts', '--prune']
   const before = await readFile(snapshotPath, 'utf8')
+
   rows.mockImplementation(async (id) => {
     if (id === sourceContract.dataSourceId)
       throw new Error('Article discovery failed')
+
     return []
   })
+
   await expect(main()).rejects.toThrow('Article discovery failed')
   expect(publishSnapshot).not.toHaveBeenCalled()
   expect(publishSearchIndex).not.toHaveBeenCalled()
@@ -287,10 +325,12 @@ it.each(['download', 'inspection'])(
   'retains saved content and skips new content after a real media %s failure',
   async (failure) => {
     const newId = 'e'.repeat(32)
+
     rows.mockResolvedValue([
       row(projectId, 'fixture-project'),
       row(newId, 'new-project')
     ])
+
     children.mockImplementation(async (id) => [
       {
         id: id === projectId ? 'f'.repeat(32) : '9'.repeat(32),
@@ -304,6 +344,7 @@ it.each(['download', 'inspection'])(
         }
       }
     ])
+
     const fetcher = vi.fn<typeof fetch>().mockImplementation(
       async () =>
         new Response('invalid video', {
@@ -311,19 +352,23 @@ it.each(['download', 'inspection'])(
           headers: { 'content-type': 'video/mp4' }
         })
     )
+
     vi.stubGlobal('fetch', fetcher)
     await main()
     const saved = JSON.parse(await readFile(snapshotPath, 'utf8')) as Snapshot
     expect(saved.projects).toEqual(previous.projects)
     expect(saved.projectRoutes![newId]!.active).toBe(false)
     expect(fetcher).toHaveBeenCalledTimes(2)
+
     const reason =
       failure === 'download'
         ? 'Media download returned HTTP 404'
         : 'Unable to inspect video'
+
     expect(vi.mocked(console.warn).mock.calls.flat().join('\n')).toContain(
       reason
     )
+
     expect(process.exitCode).toBe(1)
     expect(publishSnapshot).toHaveBeenCalledOnce()
   }
@@ -337,6 +382,7 @@ it('prunes articles while preserving projects when only articles are selected', 
     'articles',
     '--prune'
   ]
+
   await main()
   const saved = JSON.parse(await readFile(snapshotPath, 'utf8')) as Snapshot
   expect(saved.articles).toEqual({})
@@ -350,6 +396,7 @@ it('prunes articles while preserving projects when only articles are selected', 
 it('publishes acceptable bookmark failures without failing sync and does not fetch them again', async () => {
   const url = 'https://93.184.216.34/deleted-bookmark'
   rows.mockResolvedValue([row(projectId, 'fixture-project')])
+
   children.mockResolvedValue([
     {
       id: 'f'.repeat(32),
@@ -359,17 +406,21 @@ it('publishes acceptable bookmark failures without failing sync and does not fet
       bookmark: { url, caption: [] }
     }
   ])
+
   const fetcher = vi
     .fn<typeof fetch>()
     .mockResolvedValue(new Response('Gone', { status: 410 }))
+
   vi.stubGlobal('fetch', fetcher)
   process.exitCode = undefined
   await main()
   const saved = JSON.parse(await readFile(snapshotPath, 'utf8')) as Snapshot
+
   expect(saved.bookmarks?.[url]?.failure).toEqual({
     stage: 'metadata',
     reason: 'HTTP 410'
   })
+
   expect(process.exitCode).toBeUndefined()
   expect(fetcher).toHaveBeenCalledOnce()
   process.argv = process.argv.filter((arg) => arg !== '--force')

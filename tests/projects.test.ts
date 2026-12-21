@@ -23,6 +23,7 @@ import { NotionSourceClient, type NotionPage } from '../scripts/notion/source'
 
 const id = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 const other = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+
 const project: Project = {
   id,
   title: 'Project',
@@ -36,7 +37,9 @@ const project: Project = {
   source: 'https://example.com/chat',
   website: 'https://example.com'
 }
+
 const route = { slug: 'demo', active: true, aliases: [] }
+
 const page: NotionPage = {
   id,
   object: 'page',
@@ -51,8 +54,10 @@ it('reports matching article slugs and aliases without rejecting separate collec
     { [other]: { ...route, slug: 'old', aliases: ['demo'] } },
     { [id]: route }
   )
+
   expect(warnings).toHaveLength(1)
   expect(warnings[0]).toContain('demo')
+
   expect(
     crossCollectionSlugWarnings(
       { [other]: { ...route, active: false } },
@@ -81,6 +86,7 @@ it('loads legacy snapshots and validates project publication and media reference
 it('maps project people and structured links onto common page fields', async () => {
   const api = new NotionSourceClient('fixture')
   const normalizer = new Normalizer(api, { [id]: route }, async () => 'cover')
+
   const span = (text: string) => ({
     type: 'text',
     plain_text: text,
@@ -94,6 +100,7 @@ it('maps project people and structured links onto common page fields', async () 
       color: 'default'
     }
   })
+
   const properties = {
     Type: {
       id: 'type',
@@ -118,27 +125,34 @@ it('maps project people and structured links onto common page fields', async () 
       rich_text: [span('https://x.com/user/status/123')]
     }
   }
+
   const {
     authors: _authors,
     source: _source,
     website: _website,
     ...common
   } = project
+
   const body = vi.spyOn(normalizer, 'pageContent').mockResolvedValue(common)
+
   const result = await normalizer.project(
     { ...page, properties },
     Object.fromEntries(
       Object.entries(properties).map(([name, prop]) => [name, prop.id])
     )
   )
+
   expect(body).toHaveBeenCalledOnce()
+
   expect(result).toEqual({
     ...project,
     type: 'Video',
     youtube: 'https://youtu.be/demo',
     tweet: 'https://x.com/user/status/123'
   })
+
   properties.YouTube.url = null
+
   expect(
     (
       await normalizer.project(
@@ -149,8 +163,10 @@ it('maps project people and structured links onto common page fields', async () 
       )
     ).youtube
   ).toBeUndefined()
+
   properties.YouTube.url = 'https://youtu.be/demo'
   properties.Type.select = null
+
   expect(
     (
       await normalizer.project(
@@ -161,6 +177,7 @@ it('maps project people and structured links onto common page fields', async () 
       )
     ).type
   ).toBeUndefined()
+
   expect(
     (
       await normalizer.project(
@@ -171,10 +188,12 @@ it('maps project people and structured links onto common page fields', async () 
       )
     ).youtube
   ).toBeUndefined()
+
   expect(
     projectSchema.safeParse({ ...result, source: 'javascript:alert(1)' })
       .success
   ).toBe(false)
+
   expect(
     projectSchema.safeParse({ ...result, youtube: 'javascript:alert(1)' })
       .success
@@ -200,9 +219,11 @@ it('resolves imported page links before validating a synced snapshot', () => {
   unpublished.richText[0]!.href = '/p/' + '9'.repeat(32)
   snapshot.articles[articleId]!.blocks = [published, unpublished]
   const warnings: string[] = []
+
   unlinkUnpublishedPages(resolveContentLinks(snapshot), (message) =>
     warnings.push(message)
   )
+
   expect(published.richText[0]!.href).toBe('/projects/fixture-project')
   expect(unpublished.richText[0]).not.toHaveProperty('href')
   expect(warnings).toHaveLength(1)
@@ -211,8 +232,10 @@ it('resolves imported page links before validating a synced snapshot', () => {
 
 it('promotes the first top-level uploaded video for Video projects', () => {
   const snapshot = contentFixture()
+
   for (const key of ['first', 'second']) {
     const media = storedMedia(key)
+
     snapshot.media[key] = {
       ...media,
       variants: [],
@@ -227,6 +250,7 @@ it('promotes the first top-level uploaded video for Video projects', () => {
       }
     }
   }
+
   const hero = {
     id: 'e'.repeat(32),
     type: 'video' as const,
@@ -234,7 +258,9 @@ it('promotes the first top-level uploaded video for Video projects', () => {
     caption: [],
     children: []
   }
+
   const later = { ...hero, id: 'f'.repeat(32), media: 'second' }
+
   const saved = {
     ...project,
     type: 'Video',
@@ -246,13 +272,18 @@ it('promotes the first top-level uploaded video for Video projects', () => {
       later
     ]
   }
+
   expect(getProjectHeroVideo(saved, snapshot)).toEqual(hero)
+
   for (const type of [undefined, 'Web app'])
     expect(getProjectHeroVideo({ ...saved, type }, snapshot)).toBeUndefined()
+
   expect(
     getProjectHeroVideo({ ...saved, blocks: [] }, snapshot)
   ).toBeUndefined()
+
   expect(getProjectHeroVideo(saved, { ...snapshot, media: {} })).toBeUndefined()
+
   expect(
     getProjectHeroVideo(
       {

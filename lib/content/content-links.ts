@@ -11,15 +11,18 @@ function visitHrefs(
       for (const item of value) walk(item, entryId)
     } else if (value && typeof value === 'object') {
       const record = value as Record<string, unknown>
+
       for (const [key, item] of Object.entries(record)) {
         if (key === 'href' && typeof item === 'string') {
           const href = visit(item, entryId)
+
           if (href === undefined) delete record[key]
           else record[key] = href
         } else walk(item, entryId)
       }
     }
   }
+
   for (const entries of [snapshot.articles, snapshot.projects ?? {}])
     for (const [id, entry] of Object.entries(entries)) walk(entry, id)
 }
@@ -35,6 +38,7 @@ export function resolveContentLinks(snapshot: Snapshot) {
       snapshot.projectRoutes
     )
   )
+
   return snapshot
 }
 
@@ -48,5 +52,6 @@ export function unlinkUnpublishedPages(
     warn(`Unlinked unpublished page ${href} in ${entryId}`)
     return undefined
   })
+
   return snapshot
 }

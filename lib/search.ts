@@ -33,21 +33,26 @@ export function searchDocuments(documents: SearchDocument[], search: string) {
       (a.kind ?? '').localeCompare(b.kind ?? '', 'en') ||
       a.href.localeCompare(b.href, 'en')
   )
+
   const query = normalizeSearchText(search)
   if (!query) return ordered
   const terms = [...new Set(query.split(' '))]
+
   return ordered
     .map((document, position) => {
       let score = 0
+
       for (const term of terms) {
         if (document.titleText.includes(term)) score += 100
         else if (document.summaryText.includes(term)) score += 25
         else if (document.bodyTerms.includes(term)) score += 10
         else return { document, position, score: 0 }
       }
+
       if (document.titleText === query) score += 500
       else if (document.titleText.startsWith(query)) score += 250
       else if (document.titleText.includes(query)) score += 200
+
       return { document, position, score }
     })
     .filter(({ score }) => score > 0)

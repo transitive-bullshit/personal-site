@@ -34,6 +34,7 @@ it.each([
       />
     )
   )
+
   expect($('a').attr('href')).toBe(href)
   expect($('a').attr('target')).toBe(external ? '_blank' : undefined)
   expect($('a').attr('rel')).toBe(external ? 'noopener noreferrer' : undefined)
@@ -41,11 +42,13 @@ it.each([
 
 it('renders the locally saved screenshot as the bookmark image', () => {
   const url = 'https://example.com/article'
+
   const screenshot = {
     url: '/bookmarks/' + 'a'.repeat(64) + '.webp',
     width: 640,
     height: 480
   }
+
   const $ = load(
     renderToStaticMarkup(
       <Bookmark
@@ -64,9 +67,11 @@ it('renders the locally saved screenshot as the bookmark image', () => {
       />
     )
   )
+
   expect($('.bookmark-image').attr('src')).toContain(
     encodeURIComponent(screenshot.url)
   )
+
   expect($('.bookmark-image').attr('width')).toBe('640')
   expect($('.bookmark-image').attr('height')).toBe('480')
 })
@@ -90,10 +95,13 @@ it.each([
       />
     )
   )
+
   expect($('.bookmark-card').attr('href')).toBe(url)
+
   expect($('.bookmark-card').attr('target')).toBe(
     external ? '_blank' : undefined
   )
+
   expect($('.bookmark-card').attr('rel')).toBe(
     external ? 'noopener noreferrer' : undefined
   )

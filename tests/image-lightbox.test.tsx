@@ -17,6 +17,7 @@ it('keeps remote originals behind the existing snapshot-backed endpoint', () => 
     filename: 'example.gif',
     src: '/api/media-download/example.gif'
   })
+
   expect(imageDownloadSource('//untrusted.example/missing.png')).toEqual({
     filename: 'missing.png',
     src: '/api/media-download/missing.png'

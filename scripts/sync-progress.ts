@@ -42,14 +42,18 @@ export async function createSyncProgress(
       async run(title, work) {
         let status = ''
         let warning = false
+
         const markWarning = () => {
           warning = true
           parentWarning?.()
         }
+
         const summary = (state: string) =>
           `[${state}] ${title}${status ? ' — ' + status : ''}`
+
         if (!render) {
           log('[start] ' + title)
+
           try {
             const result = await context.run({ warning: markWarning }, () =>
               work({
@@ -59,6 +63,7 @@ export async function createSyncProgress(
                 }
               })
             )
+
             log(summary(warning ? 'warn' : 'done'))
             return result
           } catch (err) {
@@ -66,6 +71,7 @@ export async function createSyncProgress(
             throw err
           }
         }
+
         // Return failures as data so we can clean up the renderer before rethrowing.
         const task = await render(
           title,
@@ -79,6 +85,7 @@ export async function createSyncProgress(
                     api.setStatus(message)
                   }
                 })
+
                 if (warning) api.setWarning('Completed with warnings')
                 return { ok: true as const, value }
               } catch (err) {
@@ -88,6 +95,7 @@ export async function createSyncProgress(
             }),
           { showTime: true }
         )
+
         // Keep phase summaries; retire finished children so active work stays visible.
         if (inner) task.clear()
         else
@@ -97,6 +105,7 @@ export async function createSyncProgress(
               task.result.ok ? (warning ? 'warn' : 'done') : 'failed'
             )
           })
+
         if (!task.result.ok) throw task.result.error
         return task.result.value
       }
@@ -107,6 +116,7 @@ export async function createSyncProgress(
     ...scope(renderer),
     warn(message: string) {
       context.getStore()?.warning()
+
       if (interactive) warnings.push(message)
       else warn(message)
     },

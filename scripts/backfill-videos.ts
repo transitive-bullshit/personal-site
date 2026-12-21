@@ -7,9 +7,11 @@ await loadEnv()
 const snapshot = await readSnapshot()
 if (!snapshot) throw new Error('No content snapshot found')
 const storage = new MediaStorage(storageConfig())
+
 for (const media of Object.values(snapshot.media)) {
   if ('remote' in media.original) continue
   if (!media.original.mime.startsWith('video/')) continue
+
   if (
     media.pipelineVersion === MEDIA_PIPELINE_VERSION &&
     media.poster &&
@@ -17,9 +19,12 @@ for (const media of Object.values(snapshot.media)) {
     media.original.height
   )
     continue
+
   const { bytes } = await download(media.original.url)
+
   if (hashBytes(bytes) !== media.original.hash)
     throw new Error('Saved video hash mismatch: ' + media.source.key)
+
   const processed = await processMedia(bytes, media.original.mime, storage)
   Object.assign(media, processed, { pipelineVersion: MEDIA_PIPELINE_VERSION })
   await publishSnapshot(snapshot)

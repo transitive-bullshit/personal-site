@@ -25,6 +25,7 @@ export async function generateMetadata({
   if (!project) return {}
   const media = project.cover ? content.media[project.cover] : undefined
   const image = media?.variants.at(-1) ?? media?.original
+
   const images = image
     ? [
         {
@@ -35,6 +36,7 @@ export async function generateMetadata({
         }
       ]
     : defaultSocialImages()
+
   return {
     title: project.title,
     description: project.description,

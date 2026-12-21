@@ -38,6 +38,7 @@ describe('link preview targeting', () => {
 
   it('recognizes canonical self-links and other site pages while on a preview', () => {
     const previewPage = 'https://preview.vercel.app/article'
+
     for (const siteOrigin of [origin, 'https://www.transitivebullsh.it']) {
       expect(
         resolveLinkPreviewTarget(
@@ -47,6 +48,7 @@ describe('link preview targeting', () => {
           internal
         )
       ).toBeUndefined()
+
       expect(
         resolveLinkPreviewTarget(
           siteOrigin + '/another-article#section',
@@ -60,6 +62,7 @@ describe('link preview targeting', () => {
         internal: true
       })
     }
+
     expect(
       resolveLinkPreviewTarget(
         'https://example.com/article#section',
@@ -87,6 +90,7 @@ describe('link preview targeting', () => {
       href: 'https://example.com/post',
       internal: false
     })
+
     expect(
       resolveLinkPreviewTarget(
         'https://example.com/post',

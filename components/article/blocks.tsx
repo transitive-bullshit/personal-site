@@ -1,3 +1,4 @@
+/* oxlint-disable jsx-a11y/media-has-caption -- Imported audio has no caption source. */
 import { Fragment } from 'react'
 import type { Block, Snapshot } from '@/lib/content/schema'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -25,8 +26,10 @@ export function Blocks({
   snapshot: Snapshot
 }) {
   const groups = []
+
   for (let index = 0; index < blocks.length;) {
     const block = blocks[index]!
+
     if (
       block.type === 'bulleted_list_item' ||
       block.type === 'numbered_list_item'
@@ -34,6 +37,7 @@ export function Blocks({
       const items: Block[] = []
       while (blocks[index]?.type === block.type) items.push(blocks[index++]!)
       const Tag = block.type === 'numbered_list_item' ? 'ol' : 'ul'
+
       groups.push(
         <Tag key={block.id}>
           {items.map((item) => (
@@ -52,14 +56,17 @@ export function Blocks({
       groups.push(
         <BlockView key={block.id} block={block} snapshot={snapshot} />
       )
+
       index++
     }
   }
+
   return groups
 }
 
 function embedUrl(url: string) {
   const parsed = new URL(url)
+
   if (
     ['www.youtube.com', 'youtube.com', 'youtu.be'].includes(parsed.hostname)
   ) {
@@ -67,14 +74,17 @@ function embedUrl(url: string) {
       parsed.hostname === 'youtu.be'
         ? parsed.pathname.slice(1)
         : (parsed.searchParams.get('v') ?? parsed.pathname.split('/').at(-1))
+
     if (id && /^[\w-]+$/.test(id))
       return 'https://www.youtube-nocookie.com/embed/' + id
   }
+
   if (
     ['vimeo.com', 'www.vimeo.com'].includes(parsed.hostname) &&
     /^\/\d+$/.test(parsed.pathname)
   )
     return 'https://player.vimeo.com/video' + parsed.pathname
+
   if (parsed.hostname === 'codesandbox.io') return url.replace('/s/', '/embed/')
   return undefined
 }
@@ -83,6 +93,7 @@ function BlockView({ block, snapshot }: { block: Block; snapshot: Snapshot }) {
   const children = block.children.length ? (
     <Blocks blocks={block.children} snapshot={snapshot} />
   ) : null
+
   switch (block.type) {
     case 'paragraph':
       return (
@@ -95,6 +106,7 @@ function BlockView({ block, snapshot }: { block: Block; snapshot: Snapshot }) {
       )
     case 'heading': {
       const Tag = block.level === 1 ? 'h2' : block.level === 2 ? 'h3' : 'h4'
+
       return (
         <Fragment>
           <Tag id={block.id} data-notion-color={block.color}>
@@ -171,6 +183,7 @@ function BlockView({ block, snapshot }: { block: Block; snapshot: Snapshot }) {
       return <CodeBlock block={block} />
     case 'image': {
       const alt = block.caption.map((span) => span.text).join('')
+
       return (
         <figure
           id={block.id}
@@ -205,11 +218,13 @@ function BlockView({ block, snapshot }: { block: Block; snapshot: Snapshot }) {
     case 'video': {
       const url = block.url ? embedUrl(block.url) : undefined
       const media = block.media ? snapshot.media[block.media] : undefined
+
       // The YouTube player already links to the original video.
       const sourceUrl =
         url?.startsWith('https://www.youtube-nocookie.com/') && !media
           ? undefined
           : block.url
+
       return (
         <figure id={block.id}>
           {media ? (
@@ -274,7 +289,9 @@ function BlockView({ block, snapshot }: { block: Block; snapshot: Snapshot }) {
             />
           </div>
         )
+
       const url = embedUrl(block.url)
+
       return (
         <figure id={block.id}>
           {url ? (
@@ -297,6 +314,7 @@ function BlockView({ block, snapshot }: { block: Block; snapshot: Snapshot }) {
       return <Bookmark block={block} snapshot={snapshot} />
     case 'table': {
       const named = block.columns.some(Boolean)
+
       const header = named
         ? block.columns.map((title) => [
             {
@@ -312,8 +330,10 @@ function BlockView({ block, snapshot }: { block: Block; snapshot: Snapshot }) {
         : block.columnHeader
           ? block.rows[0]
           : undefined
+
       const rows =
         !named && block.columnHeader ? block.rows.slice(1) : block.rows
+
       return (
         <div id={block.id} className='article-table'>
           <Table aria-label='Article comparison table'>

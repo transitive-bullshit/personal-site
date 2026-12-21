@@ -30,17 +30,21 @@ export default function SearchPalette({ onClose }: { onClose: () => void }) {
   const [attempt, setAttempt] = useState(0)
   const [query, setQuery] = useState('')
   const [selection, setSelection] = useState('')
+
   const results = useMemo(
     () => searchDocuments(index?.documents ?? [], query),
     [index, query]
   )
+
   const activeHref = results.some((result) => result.href === selection)
     ? selection
     : (results[0]?.href ?? '')
+
   const topHref = results[0]?.href
 
   useEffect(() => {
     let cancelled = false
+
     loadSearchIndex().then(
       (loaded) => {
         if (!cancelled) setIndex(loaded)
@@ -49,6 +53,7 @@ export default function SearchPalette({ onClose }: { onClose: () => void }) {
         if (!cancelled) setFailed(true)
       }
     )
+
     return () => {
       cancelled = true
     }

@@ -27,7 +27,9 @@ export const pageSchema = z.object({
   cover: z.unknown().optional(),
   icon: z.unknown().optional()
 })
+
 export type NotionPage = z.infer<typeof pageSchema>
+
 export const sourceSchema = z.object({
   id: z.string().transform(compactId),
   parent: parentSchema,
@@ -39,7 +41,9 @@ export const sourceSchema = z.object({
       .passthrough()
   )
 })
+
 export type NotionSource = z.infer<typeof sourceSchema>
+
 export const blockResponseSchema = z
   .object({
     id: z.string().transform(compactId),
@@ -50,7 +54,9 @@ export const blockResponseSchema = z
     in_trash: z.boolean().optional()
   })
   .passthrough()
+
 export type NotionBlock = z.infer<typeof blockResponseSchema>
+
 const listSchema = z.object({
   results: z.array(z.unknown()),
   has_more: z.boolean(),
@@ -100,12 +106,14 @@ export class NotionSourceClient {
     const run = this.queue.then(async () => {
       await delay(340)
       this.requests++
+
       return this.client.request({
         path,
         method: body ? 'post' : 'get',
         body
       })
     })
+
     this.queue = run.catch(() => {})
     return run
   }
@@ -114,6 +122,7 @@ export class NotionSourceClient {
     const results: unknown[] = []
     let cursor: string | undefined
     const seen = new Set<string>()
+
     do {
       const page = listSchema.parse(
         await this.request(
@@ -127,13 +136,17 @@ export class NotionSourceClient {
             : undefined
         )
       )
+
       results.push(...page.results)
       if (!page.has_more) break
+
       if (!page.next_cursor || seen.has(page.next_cursor))
         throw new Error('Invalid pagination cursor at ' + path)
+
       cursor = page.next_cursor
       seen.add(cursor)
     } while (true)
+
     return results
   }
 
@@ -151,10 +164,12 @@ export class NotionSourceClient {
     const rows = (await this.list('data_sources/' + id + '/query', 'post')).map(
       (row) => pageSchema.parse(row)
     )
+
     for (const row of rows) {
       if (compactId(row.parent.data_source_id ?? '') !== id)
         throw new Error('Page has unexpected data source: ' + row.id)
     }
+
     return rows.filter((row) => !row.archived && !row.in_trash)
   }
 
@@ -174,14 +189,17 @@ export class NotionSourceClient {
         bot: z.object({ workspace_id: z.string().transform(compactId) })
       })
       .parse(await this.request('users/me'))
+
     if (identity.bot.workspace_id !== contract.workspaceId)
       throw new Error('Notion token belongs to a different workspace')
 
     const root = pageSchema.parse(
       await this.request('pages/' + contract.rootPageId)
     )
+
     if (root.archived || root.in_trash)
       throw new Error('The configured root page is archived')
+
     const database = z
       .object({
         id: z.string().transform(compactId),
@@ -189,6 +207,7 @@ export class NotionSourceClient {
         data_sources: z.array(z.object({ id: z.string().transform(compactId) }))
       })
       .parse(await this.request('databases/' + contract.databaseId))
+
     if (
       compactId(database.parent.page_id ?? '') !== contract.rootPageId ||
       !database.data_sources.some(({ id }) => id === contract.dataSourceId)
@@ -197,20 +216,27 @@ export class NotionSourceClient {
         'Configured database is no longer beneath the root or its data source changed'
       )
     }
+
     const source = await this.source(contract.dataSourceId)
+
     if (compactId(source.parent.database_id ?? '') !== contract.databaseId)
       throw new Error('Unexpected source parent')
+
     const propertyIds: Record<string, string> = {}
+
     for (const [name, type] of Object.entries(expectedProperties)) {
       const prop = previousIds?.[name]
         ? Object.values(source.properties).find(
             (value) => value.id === previousIds[name]
           )
         : source.properties[name]
+
       if (!prop || prop.type !== type)
         throw new Error(`Expected ${name} property of type ${type}`)
+
       propertyIds[name] = prop.id
     }
+
     return { source, propertyIds }
   }
 
@@ -227,18 +253,21 @@ export class NotionSourceClient {
 
   async fullProperty(pageId: string, property: z.infer<typeof propertySchema>) {
     const value = property[property.type]
+
     if (
       !['title', 'rich_text', 'relation', 'people'].includes(property.type) ||
       !Array.isArray(value) ||
       value.length < 25
     )
       return property
+
     const items = await this.list(
       'pages/' +
         pageId +
         '/properties/' +
         encodeURIComponent(decodeURIComponent(property.id))
     )
+
     return {
       ...property,
       [property.type]: items.map(
@@ -252,6 +281,7 @@ export function propertyById(page: NotionPage, id: string) {
   const property = Object.values(page.properties).find(
     (value) => value.id === id
   )
+
   if (!property) throw new Error(`Missing property ${id} on page ${page.id}`)
   return property
 }

@@ -8,6 +8,7 @@ export const site = {
 
 export function isExternalSiteLink(href: string) {
   const url = new URL(href, site.origin)
+
   return (
     ['http:', 'https:'].includes(url.protocol) &&
     url.hostname.replace(/^www\./, '') !==
@@ -23,6 +24,7 @@ export function deploymentOrigin() {
     process.env.VERCEL_ENV === 'preview'
       ? process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL
       : process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL
+
   return host ? 'https://' + host : site.origin
 }
 

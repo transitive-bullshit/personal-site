@@ -21,6 +21,7 @@ function socialImageCoverOverride(article: Article, snapshot: Snapshot) {
 
 export function socialImageData(article: Article, snapshot: Snapshot) {
   const media = article.cover ? snapshot.media[article.cover] : undefined
+
   return {
     title: article.title,
     description: article.description,
@@ -49,6 +50,7 @@ export function socialImagePath(article: Article, snapshot: Snapshot) {
     )
     .digest('hex')
     .slice(0, 16)
+
   return (
     '/api/social-image/' + encodeURIComponent(article.slug) + '?v=' + version
   )
@@ -63,6 +65,7 @@ export function socialImageUrl(article: Article, snapshot: Snapshot) {
 
 export function articleSocialImage(article: Article, snapshot: Snapshot) {
   const cover = socialImageCoverOverride(article, snapshot)
+
   return {
     url: socialImageUrl(article, snapshot),
     width: cover ? cover.width : socialImageSize.width,

@@ -11,9 +11,11 @@ const exec = promisify(execFile)
 // square pixels make the saved dimensions match the browser's display ratio.
 export async function inspectVideo(bytes: Buffer | URL) {
   const directory = await mkdtemp(join(tmpdir(), 'personal-site-video-'))
+
   try {
     const input = bytes instanceof URL ? bytes.href : join(directory, 'input')
     if (Buffer.isBuffer(bytes)) await writeFile(input, bytes)
+
     const { stdout } = await exec(
       'ffmpeg',
       [
@@ -38,9 +40,11 @@ export async function inspectVideo(bytes: Buffer | URL) {
       ],
       { encoding: 'buffer', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 }
     )
+
     const frame = sharp(stdout, { limitInputPixels: 100_000_000 })
     const { width, height } = await frame.metadata()
     if (!width || !height) throw new Error('Video has no decodable frame')
+
     const poster = await frame
       .resize({
         width: 1280,
@@ -50,6 +54,7 @@ export async function inspectVideo(bytes: Buffer | URL) {
       })
       .webp({ quality: 82 })
       .toBuffer({ resolveWithObject: true })
+
     return { width, height, poster }
   } catch (err) {
     throw new Error(

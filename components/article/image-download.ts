@@ -4,6 +4,7 @@ export function imageDownloadSource(original: string) {
   const base = 'https://local.invalid'
   const url = new URL(original, base)
   const filename = url.pathname.split('/').at(-1)!
+
   return {
     filename,
     src:

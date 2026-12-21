@@ -5,6 +5,7 @@ import type { TweetSnapshot } from '../lib/content/schema'
 
 vi.mock('react-tweet/api', () => ({ fetchTweet: vi.fn<typeof fetchTweet>() }))
 const fetchMock = vi.mocked(fetchTweet)
+
 const saved: TweetSnapshot = {
   status: 'available',
   data: {
@@ -26,6 +27,7 @@ const saved: TweetSnapshot = {
     isStaleEdit: false
   }
 }
+
 beforeEach(() => {
   vi.clearAllMocks()
 })
@@ -39,10 +41,13 @@ it('reuses saved tweets without network calls in a normal sync', async () => {
       () => {}
     )
   ).toEqual({ '123': saved })
+
   expect(fetchMock).not.toHaveBeenCalled()
 })
+
 it('replaces confirmed missing or private tweets with a fallback during refresh', async () => {
   fetchMock.mockResolvedValue({ tombstone: true })
+
   expect(
     await syncTweets(
       ['123'],
@@ -52,8 +57,10 @@ it('replaces confirmed missing or private tweets with a fallback during refresh'
     )
   ).toEqual({ '123': { status: 'unavailable' } })
 })
+
 it('retains saved tweet data when a refresh fails transiently', async () => {
   fetchMock.mockRejectedValue(new Error('Timed out'))
+
   expect(
     await syncTweets(
       ['123'],
@@ -63,9 +70,11 @@ it('retains saved tweet data when a refresh fails transiently', async () => {
     )
   ).toEqual({ '123': saved })
 })
+
 it('does not fetch tweets during dry runs and records useful missing-data state', async () => {
   expect(
     await syncTweets(['123'], {}, { force: true, dryRun: true }, () => {})
   ).toEqual({ '123': { status: 'unavailable' } })
+
   expect(fetchMock).not.toHaveBeenCalled()
 })

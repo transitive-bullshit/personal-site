@@ -17,6 +17,7 @@ export function ProjectIndex({
   prioritizeFirstImage?: boolean
 }) {
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
+
   return (
     <ul className='project-index' aria-label={label}>
       {projects.map((project, index) => (

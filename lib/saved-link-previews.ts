@@ -11,10 +11,12 @@ function previewKey(value: string) {
   const url = new URL(value)
   url.hash = ''
   url.pathname = url.pathname.replace(/\/+$/, '') || '/'
+
   if (url.hostname === 'www.youtube.com' && url.pathname === '/watch') {
     url.searchParams.delete('t')
     url.searchParams.delete('start')
   }
+
   return url.href
 }
 

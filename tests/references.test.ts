@@ -82,6 +82,7 @@ const cases: [string, (snapshot: Snapshot) => void, string][] = [
     'temporary file URLs',
     (snapshot) => {
       snapshot.media.cover = storedMedia()
+
       snapshot.media.cover.source.url =
         'https://example.com/signed?token=fixture'
     },

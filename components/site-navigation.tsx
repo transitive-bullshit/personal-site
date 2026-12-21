@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 
 export function SiteNavigation({ writingPaths }: { writingPaths: string[] }) {
   const pathname = usePathname()
+
   const section =
     pathname === '/projects' || pathname.startsWith('/projects/')
       ? '/projects'

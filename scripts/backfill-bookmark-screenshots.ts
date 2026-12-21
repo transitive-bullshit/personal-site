@@ -17,28 +17,34 @@ export async function backfillBookmarkScreenshots(options: {
   const { snapshot } = options
   const log = options.log ?? console.log
   const warn = options.warn ?? console.warn
+
   for (const url of options.urls ??
     Object.keys(snapshot.bookmarks ?? {}).sort()) {
     const preview = snapshot.bookmarks?.[url]
     if (!preview) throw new Error('Not a saved bookmark: ' + url)
+
     if (
       preview.image ||
       preview.screenshot ||
       (preview.failure && !options.force)
     )
       continue
+
     try {
       preview.screenshot = await (options.capture ?? captureBookmarkScreenshot)(
         url
       )
+
       if (preview.failure?.stage === 'image') delete preview.failure
     } catch (err) {
       const failure = bookmarkFailure('image', err)
       if (preview.failure?.stage !== 'metadata') preview.failure = failure
       warn('Screenshot unavailable: ' + url + ' (' + failure.reason + ')')
     }
+
     if (preview.screenshot)
       log('Captured ' + url + ' → ' + preview.screenshot.url)
+
     delete preview.needsImageSync
     // Publication failures remain errors; unavailable previews are acceptable.
     await (options.publish ?? publishSnapshot)(snapshot)
@@ -53,14 +59,18 @@ export async function main() {
       help: { type: 'boolean' }
     }
   })
+
   if (values.help) {
     console.log(
       'pnpm content:bookmark-images [--url URL ...] [--force]\nCapture missing bookmark images. Saved images and failures are reused; --force retries failed previews.'
     )
+
     return
   }
+
   const snapshot = await readSnapshot()
   if (!snapshot) throw new Error('Missing content snapshot')
+
   await backfillBookmarkScreenshots({
     snapshot,
     urls: values.url,

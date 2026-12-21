@@ -5,6 +5,7 @@ import { article } from './fixtures/content'
 it('shows covers above the body except for entries that place them in the body', () => {
   expect(showsCoverAboveBody({ ...article, cover: 'cover' })).toBe(true)
   expect(showsCoverAboveBody({ ...article, cover: undefined })).toBe(false)
+
   expect(
     showsCoverAboveBody({
       ...article,

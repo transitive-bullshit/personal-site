@@ -1,3 +1,4 @@
+/* oxlint-disable jsx-a11y/no-noninteractive-tabindex -- The overflow region is intentionally keyboard-accessible. */
 import * as React from 'react'
 import { cn } from 'cn'
 
